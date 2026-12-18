@@ -1,0 +1,172 @@
+const ACCESS_TTL = 900;
+const REFRESH_TTL = 2592000;
+const enc = new TextEncoder();
+
+function json(data, status = 200, headers = {}) {
+  return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
+}
+function cors(request, env) {
+  const origin = request.headers.get("Origin");
+  const h = new Headers({ "Vary": "Origin", "Access-Control-Allow-Methods": "GET,POST,PATCH,OPTIONS", "Access-Control-Allow-Headers": "Content-Type,Authorization" });
+  if (origin && env.ADMIN_ORIGIN && origin === env.ADMIN_ORIGIN) h.set("Access-Control-Allow-Origin", origin);
+  return h;
+}
+function withCors(response, headers) {
+  const merged = new Headers(response.headers);
+  headers.forEach((v, k) => merged.set(k, v));
+  return new Response(response.body, { status: response.status, headers: merged });
+}
+function b64url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+function randomToken() { return b64url(crypto.getRandomValues(new Uint8Array(32))); }
+async function digest(value) { return b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(value)))); }
+async function passwordHash(password, salt) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: enc.encode(salt), iterations: 600000, hash: "SHA-256" }, key, 256);
+  return b64url(new Uint8Array(bits));
+}
+function equal(a, b) {
+  const aa = enc.encode(a), bb = enc.encode(b);
+  if (aa.length !== bb.length) return false;
+  let diff = 0; for (let i = 0; i < aa.length; i++) diff |= aa[i] ^ bb[i];
+  return diff === 0;
+}
+async function body(request) {
+  const value = await request.json();
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("INVALID_BODY");
+  return value;
+}
+function text(value, max = 200) { return typeof value === "string" ? value.trim().slice(0, max) : ""; }
+function rawText(value, max = 256) { return typeof value === "string" ? value.slice(0, max) : ""; }
+async function createSession(env, user) {
+  const accessToken = randomToken(), refreshToken = randomToken(), now = Math.floor(Date.now() / 1000);
+  await env.DB.prepare("INSERT INTO sessions(id,user_id,access_hash,refresh_hash,access_expires_at,refresh_expires_at,created_at) VALUES(?,?,?,?,?,?,?)")
+    .bind(crypto.randomUUID(), user.id, await digest(accessToken), await digest(refreshToken), now + ACCESS_TTL, now + REFRESH_TTL, now).run();
+  return json({ accessToken, refreshToken, expiresAt: now + ACCESS_TTL, user: { id: user.id, displayName: user.display_name, email: user.email, roles: [user.role] } });
+}
+async function authenticate(request, env) {
+  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!token) return null;
+  const now = Math.floor(Date.now() / 1000);
+  return env.DB.prepare("SELECT s.id,s.user_id,s.access_expires_at,u.role,u.email,u.display_name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.access_hash=? AND s.access_expires_at>? AND u.active=1")
+    .bind(await digest(token), now).first();
+}
+function adminOnly(session) { return !!session && (session.role === "admin" || session.role === "owner"); }
+async function rateLimit(env, key) {
+  const now = Math.floor(Date.now() / 1000);
+  await env.DB.prepare("DELETE FROM login_attempts WHERE window_started_at < ?").bind(now - 900).run();
+  const row = await env.DB.prepare("SELECT attempts,window_started_at FROM login_attempts WHERE attempt_key=?").bind(key).first();
+  if (row && row.window_started_at > now - 900 && row.attempts >= 8) return false;
+  if (!row || row.window_started_at <= now - 900) {
+    await env.DB.prepare("INSERT OR REPLACE INTO login_attempts(attempt_key,attempts,window_started_at) VALUES(?,1,?)").bind(key, now).run();
+  } else {
+    await env.DB.prepare("UPDATE login_attempts SET attempts=attempts+1 WHERE attempt_key=?").bind(key).run();
+  }
+  return true;
+}
+async function handle(request, env) {
+  const url = new URL(request.url), path = url.pathname, method = request.method;
+  if (method === "OPTIONS") return new Response(null, { status: 204 });
+  if (method === "GET" && path === "/health") return json({ ok: true, service: "drs-study-world-api" });
+
+  if (method === "POST" && path === "/v1/admin/bootstrap") {
+    const data = await body(request);
+    const supplied = text(request.headers.get("X-Bootstrap-Secret"), 512);
+    if (!env.BOOTSTRAP_SECRET || !equal(supplied, env.BOOTSTRAP_SECRET)) return json({ error: "NOT_AUTHORIZED" }, 401);
+    const existing = await env.DB.prepare("SELECT id FROM users WHERE role IN ('admin','owner') LIMIT 1").first();
+    if (existing) return json({ error: "BOOTSTRAP_CLOSED" }, 409);
+    const email = text(data.email, 254).toLowerCase(), name = text(data.displayName, 80), password = rawText(data.password, 256);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || name.length < 2 || password.length < 12) return json({ error: "INVALID_INPUT", message: "Valid email, display name and password of at least 12 characters are required." }, 400);
+    const salt = randomToken(), hash = await passwordHash(password, salt), id = crypto.randomUUID();
+    try {
+      await env.DB.prepare("INSERT INTO users(id,email,display_name,password_hash,salt,role,active,created_at) VALUES(?,?,?,?,?,'owner',1,?)")
+        .bind(id, email, name, hash, salt, Math.floor(Date.now() / 1000)).run();
+    } catch { return json({ error: "ACCOUNT_CREATE_FAILED" }, 409); }
+    return createSession(env, { id, email, display_name: name, role: "owner" });
+  }
+
+  if (method === "POST" && path === "/v1/auth/login") {
+    const data = await body(request), email = text(data.email, 254).toLowerCase(), password = rawText(data.password, 256);
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown", key = await digest(ip + ":" + email);
+    if (!await rateLimit(env, key)) return json({ error: "TOO_MANY_ATTEMPTS" }, 429);
+    const user = await env.DB.prepare("SELECT id,email,display_name,password_hash,salt,role,active FROM users WHERE email=?").bind(email).first();
+    const candidate = user ? await passwordHash(password, user.salt) : await passwordHash(password || "invalid-password", "constant-dummy-salt");
+    if (!user || !user.active || !equal(candidate, user.password_hash)) return json({ error: "INVALID_CREDENTIALS" }, 401);
+    await env.DB.prepare("DELETE FROM login_attempts WHERE attempt_key=?").bind(key).run();
+    return createSession(env, user);
+  }
+
+  if (method === "POST" && path === "/v1/auth/refresh") {
+    const data = await body(request), token = text(data.refreshToken, 256);
+    if (!token) return json({ error: "INVALID_TOKEN" }, 401);
+    const now = Math.floor(Date.now() / 1000);
+    const session = await env.DB.prepare("SELECT s.id,s.user_id,u.email,u.display_name,u.role,u.active FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.refresh_hash=? AND s.refresh_expires_at>?")
+      .bind(await digest(token), now).first();
+    if (!session || !session.active) return json({ error: "INVALID_TOKEN" }, 401);
+    const accessToken = randomToken(), refreshToken = randomToken();
+    await env.DB.prepare("UPDATE sessions SET access_hash=?,refresh_hash=?,access_expires_at=?,refresh_expires_at=? WHERE id=?")
+      .bind(await digest(accessToken), await digest(refreshToken), now + ACCESS_TTL, now + REFRESH_TTL, session.id).run();
+    return json({ accessToken, refreshToken, expiresAt: now + ACCESS_TTL, user: { id: session.user_id, displayName: session.display_name, email: session.email, roles: [session.role] } });
+  }
+
+  if (method === "POST" && path === "/v1/auth/logout") {
+    const data = await body(request), token = text(data.refreshToken, 256);
+    if (token) await env.DB.prepare("DELETE FROM sessions WHERE refresh_hash=?").bind(await digest(token)).run();
+    return json({ ok: true });
+  }
+
+  if (method === "GET" && path === "/v1/courses") {
+    const result = await env.DB.prepare("SELECT id,title,description,updated_at FROM courses WHERE status='published' ORDER BY updated_at DESC").all();
+    return json({ courses: result.results });
+  }
+
+  const session = await authenticate(request, env);
+  if (method === "GET" && path === "/v1/me") {
+    if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
+    return json({ user: { id: session.user_id, displayName: session.display_name, email: session.email, roles: [session.role] } });
+  }
+  if (path === "/v1/admin/courses") {
+    if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);
+    if (method === "GET") {
+      const result = await env.DB.prepare("SELECT id,title,description,status,created_at,updated_at FROM courses ORDER BY updated_at DESC").all();
+      return json({ courses: result.results });
+    }
+    if (method === "POST") {
+      const data = await body(request), title = text(data.title, 120), description = text(data.description, 2000);
+      if (title.length < 2) return json({ error: "INVALID_TITLE" }, 400);
+      const id = crypto.randomUUID(), now = Math.floor(Date.now() / 1000);
+      await env.DB.prepare("INSERT INTO courses(id,title,description,status,created_by,created_at,updated_at) VALUES(?,?,?,'draft',?,?,?)").bind(id, title, description, session.user_id, now, now).run();
+      await env.DB.prepare("INSERT INTO audit_events(id,actor_id,action,target_type,target_id,created_at) VALUES(?,?,'course.create','course',?,?)").bind(crypto.randomUUID(), session.user_id, id, now).run();
+      return json({ course: { id, title, description, status: "draft", created_at: now, updated_at: now } }, 201);
+    }
+  }
+  const match = path.match(/^\/v1\/admin\/courses\/([a-f0-9-]+)$/i);
+  if (match && method === "PATCH") {
+    if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);
+    const data = await body(request), id = match[1];
+    const existing = await env.DB.prepare("SELECT id FROM courses WHERE id=?").bind(id).first();
+    if (!existing) return json({ error: "NOT_FOUND" }, 404);
+    const title = text(data.title, 120), description = text(data.description, 2000), status = text(data.status, 20);
+    if (status && !["draft","published","archived"].includes(status)) return json({ error: "INVALID_STATUS" }, 400);
+    if ("title" in data && title.length < 2) return json({ error: "INVALID_TITLE" }, 400);
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.prepare("UPDATE courses SET title=COALESCE(?,title),description=COALESCE(?,description),status=COALESCE(?,status),updated_at=? WHERE id=?")
+      .bind("title" in data ? title : null, "description" in data ? description : null, status || null, now, id).run();
+    await env.DB.prepare("INSERT INTO audit_events(id,actor_id,action,target_type,target_id,created_at) VALUES(?,?,'course.update','course',?,?)").bind(crypto.randomUUID(), session.user_id, id, now).run();
+    return json({ ok: true });
+  }
+  return json({ error: "NOT_FOUND" }, 404);
+}
+export default {
+  async fetch(request, env) {
+    const headers = cors(request, env);
+    try { return withCors(await handle(request, env), headers); }
+    catch (error) {
+      console.error(JSON.stringify({ level: "error", message: error instanceof Error ? error.message : "unknown" }));
+      return withCors(json({ error: "INTERNAL_ERROR" }, 500), headers);
+    }
+  }
+};

@@ -117,6 +117,6 @@ async function saveCourse(){
 $("loginBtn").addEventListener("click",login);$("password").addEventListener("keydown",e=>{if(e.key==="Enter")login()});
 $("refreshBtn").addEventListener("click",loadCourses);$("newCourseBtn").addEventListener("click",()=>{resetEditor();$("editorCard").scrollIntoView({behavior:"smooth",block:"center"})});
 $("saveCourseBtn").addEventListener("click",saveCourse);$("cancelEditBtn").addEventListener("click",resetEditor);
-$("logoutBtn").addEventListener("click",()=>{accessToken="";currentUser=null;courses=[];$("appView").classList.add("hidden");$("loginView").classList.remove("hidden");setConnected(false);setStatus("loginStatus","Signed out.")});
+$("logoutBtn").addEventListener("click", async function(){ if(refreshToken){ await fetch(apiBase+"/v1/auth/logout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({refreshToken:refreshToken})}).catch(function(){}); } accessToken=""; refreshToken=""; currentUser=null; courses=[]; $("appView").classList.add("hidden"); $("loginView").classList.remove("hidden"); setConnected(false); setStatus("loginStatus","Signed out."); });
 </script>
 </body></html>

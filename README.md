@@ -35,9 +35,12 @@ An offline-first, admin-managed study platform for Android.
 - Premium Compose dashboard, module navigation, animated screen transitions and ambient hero glow are committed.
 - Admin Panel now has API-based sign-in and course create/edit/publish/archive workflows. The access token stays in page memory; the API URL is saved in browser local storage.
 - Android Courses tab now calls the public published-course endpoint and displays the same course records; the Worker HTTPS URL is entered once in the app and stored in app preferences.
-- Admin course changes are persisted through the Worker API to D1 when deployed; draft/archived courses are hidden from the student catalogue.
+- Admin course changes are persisted through the Worker API to D1; draft/archived courses are hidden from the student catalogue.
+- Cloudflare D1 `drs-study-world` was created and migrations `0001` + `0002` were applied. The existing BHARAT AI database was not reused.
+- Worker `drs-study-world-api` is deployed with the D1 binding and exact Admin CORS origin. Admin Panel is deployed on Cloudflare Pages at `https://drs-study-world-admin.pages.dev`.
+- First Owner setup is present in the Admin UI, but the Worker secret `BOOTSTRAP_SECRET` still needs to be added manually in Cloudflare before the Owner account can be created. Runtime HTTP and end-to-end tests have not yet been completed.
 - API/authentication design is documented in `docs/BACKEND_AUTH_API_CONTRACT.md`.
 - Premium visual and motion tokens are documented in `docs/PREMIUM_UI_MOTION_BLUEPRINT.md`.
-- Backend source under `backend/` includes Worker auth, admin course CRUD, audit records and `GET /v1/courses` (published courses only). D1 migrations `0001` and `0002` define the schema and single-owner guard. This source is not deployed or connected to a live D1 database yet.
-- Cloudflare resource provisioning, migration execution, Worker deployment, exact CORS origin configuration, live credentials and end-to-end tests remain pending. Student login, batch/content/test APIs and full role-management UI remain pending.
+- Backend source under `backend/` includes the deployed JavaScript entrypoint `backend/src/worker.js`, its TypeScript source, Wrangler config, auth, admin course CRUD, audit records and published-only student catalogue endpoint.
+- Pending: set `BOOTSTRAP_SECRET`, create the first Owner account, perform real HTTP/CORS/login/course-sync tests, and build/test the Android APK. Student login, batch/content/test APIs and full role-management UI remain pending.
 - Build verification has not been run; no release APK is available yet.

@@ -186,11 +186,7 @@ private fun StudyWorldApp() {
                 } else {
                     when (selectedTab) {
                         "Home" -> HomeDashboard(onModuleClick = { selectedModule = it })
-                        "Courses" -> ModuleListScreen(
-                            title = "Explore Learning",
-                            subtitle = "Choose a section to continue",
-                            onModuleClick = { selectedModule = it }
-                        )
+                        "Courses" -> RemoteCoursesScreen()
                         "Saved" -> SimpleInfoScreen(
                             title = "Your Saved Space",
                             subtitle = "Bookmarks and saved lessons will appear here when content is connected."

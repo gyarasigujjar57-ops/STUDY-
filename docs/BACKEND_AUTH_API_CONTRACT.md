@@ -11,7 +11,7 @@ Status: partially implemented in source under `backend/`. The Cloudflare Worker 
 
 ## Authentication rules
 - Email/password sign-in over HTTPS only.
-- Password hashing and verification happen server-side using Argon2id (preferred) or bcrypt with an appropriate work factor.
+- Password hashing and verification happen server-side. The current Worker source uses PBKDF2-HMAC-SHA-256 with 600,000 iterations; review this choice and benchmark it on the deployment runtime before production.
 - Never store plaintext passwords or log credentials.
 - Use short-lived access tokens and rotating refresh tokens; revoke refresh sessions on sign-out.
 - Store client tokens using Android Keystore-backed encrypted storage when persistence is implemented.
@@ -29,6 +29,7 @@ Status: partially implemented in source under `backend/`. The Cloudflare Worker 
 | POST | /v1/auth/password/forgot | Start verified reset flow |
 | POST | /v1/auth/password/reset | Complete reset using one-time token |
 | GET | /v1/me | Current user and roles |
+| GET | /v1/courses | Public catalogue containing published courses only |
 | GET | /v1/admin/dashboard | Admin summary |
 | GET/POST | /v1/admin/courses | List/create courses |
 | PATCH/DELETE | /v1/admin/courses/{id} | Update/archive course |
@@ -76,7 +77,8 @@ User, Role, Permission, Course, Batch, Enrollment, Subject, Chapter, Topic, Vide
 
 ## Implementation status
 - Implemented in source: first-owner bootstrap, PBKDF2 password hashing, hashed opaque tokens, refresh rotation, logout, login throttling, `/v1/me`, admin-only course list/create/update and audit events.
-- Not implemented: Android API client wiring, Admin HTML API wiring, student sign-up/invitations, verified password recovery, complete content/test/batch endpoints, role-management UI, deployment and end-to-end security tests.
+- Client source wiring now exists: Admin HTML uses login/refresh/logout and course CRUD routes; Android Courses tab reads the published-only `/v1/courses` endpoint. The Worker/D1 deployment is still pending.
+- Not implemented: student sign-up/invitations, verified password recovery, complete content/test/batch endpoints, role-management UI, deployment and end-to-end security tests. Student account sign-in is not yet wired into Android.
 
 ## Deployment gate before real login
 1. Provision backend/database without embedding credentials in the app.
@@ -86,4 +88,4 @@ User, Role, Permission, Course, Batch, Enrollment, Subject, Chapter, Topic, Vide
 5. Configure Android API base URL.
 6. Wire AuthRepository to the real API and only then enable successful sign-in states.
 
-No real sign-in is possible until these steps are completed.
+No live sign-in or student catalogue sync is possible until the Worker and D1 are deployed, migrations are applied, CORS is configured, and the clients point to the deployed Worker URL.

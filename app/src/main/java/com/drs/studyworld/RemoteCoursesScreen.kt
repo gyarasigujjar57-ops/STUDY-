@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -70,7 +69,7 @@ fun RemoteCoursesScreen() {
     var courses by remember { mutableStateOf<List<PublishedCourse>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Cloudflare Worker URL set karke Save & Connect dabayein.") }
-    val scope = rememberCoroutineScope()
+    var refreshTrigger by remember { mutableStateOf(0) }
 
     fun loadCourses() {
         val clean = endpointInput.trim().trimEnd('/')
@@ -80,21 +79,11 @@ fun RemoteCoursesScreen() {
         }
         endpoint = clean
         prefs.edit().putString("base_url", clean).apply()
-        loading = true
         message = "Published courses load ho rahe hain..."
-        scope.launch {
-            try {
-                courses = fetchPublishedCourses(clean)
-                message = if (courses.isEmpty()) "Abhi koi published course nahi hai." else courses.size.toString() + " published course(s) loaded."
-            } catch (error: Exception) {
-                message = "Connection nahi hua: " + (error.message ?: "Network error")
-            } finally {
-                loading = false
-            }
-        }
+        refreshTrigger += 1
     }
 
-    LaunchedEffect(endpoint) {
+    LaunchedEffect(endpoint, refreshTrigger) {
         if (endpoint.startsWith("https://") && !endpoint.contains("YOUR-WORKER")) {
             loading = true
             try {

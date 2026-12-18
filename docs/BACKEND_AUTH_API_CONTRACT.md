@@ -1,0 +1,85 @@
+# DRS Study World — Backend & Authentication Contract
+
+Status: design contract only. No backend server, database, identity provider or production credentials are configured.
+
+## Architecture
+- Android Compose UI -> repository interfaces -> HTTPS API client.
+- Admin web client -> same HTTPS API with role-based permissions.
+- Backend and database remain replaceable deployment choices.
+- Video assets are admin-configured HTTPS streaming metadata; no permanent in-app video downloads.
+- Never put API keys, service credentials or admin passwords in the Android APK or public repository.
+
+## Authentication rules
+- Email/password sign-in over HTTPS only.
+- Password hashing and verification happen server-side using Argon2id (preferred) or bcrypt with an appropriate work factor.
+- Never store plaintext passwords or log credentials.
+- Use short-lived access tokens and rotating refresh tokens; revoke refresh sessions on sign-out.
+- Store client tokens using Android Keystore-backed encrypted storage when persistence is implemented.
+- Rate-limit login and recovery endpoints; use generic error messages to reduce account enumeration.
+- Enforce admin roles and permissions server-side on every request.
+- Public student registration must never grant admin roles.
+- Password reset must use a verified email flow.
+
+## Initial REST endpoints
+| Method | Path | Purpose |
+|---|---|---|
+| POST | /v1/auth/login | Verify credentials and create session |
+| POST | /v1/auth/refresh | Rotate refresh token |
+| POST | /v1/auth/logout | Revoke refresh session |
+| POST | /v1/auth/password/forgot | Start verified reset flow |
+| POST | /v1/auth/password/reset | Complete reset using one-time token |
+| GET | /v1/me | Current user and roles |
+| GET | /v1/admin/dashboard | Admin summary |
+| GET/POST | /v1/admin/courses | List/create courses |
+| PATCH/DELETE | /v1/admin/courses/{id} | Update/archive course |
+| GET/POST | /v1/admin/content | List/create content metadata |
+| PATCH | /v1/admin/content/{id} | Update/publish/archive content |
+| GET/POST | /v1/admin/tests | List/create tests |
+| PATCH | /v1/admin/tests/{id} | Update/publish tests |
+
+## Login request
+```json
+{
+  "email": "student@example.com",
+  "password": "provided-by-user"
+}
+```
+
+## Login success response
+```json
+{
+  "accessToken": "short-lived-token",
+  "refreshToken": "rotating-refresh-token",
+  "expiresAt": 1893456000,
+  "user": {
+    "id": "user-id",
+    "displayName": "Student",
+    "email": "student@example.com",
+    "roles": ["student"]
+  }
+}
+```
+
+## Authorization model
+- student: read published content assigned or public; manage own profile, tests and progress.
+- teacher/editor: manage assigned learning content; cannot grant roles or publish outside assigned scope.
+- admin: manage users, courses, syllabus, resources, tests, announcements and publishing.
+- owner: manage admin accounts, role grants, system configuration and audit exports.
+- Every write records actor ID, timestamp, action and target resource in an audit log.
+
+## Content lifecycle
+draft -> review -> published -> archived.
+Student endpoints return published content only and enforce batch/course access on the server.
+
+## Suggested core resources
+User, Role, Permission, Course, Batch, Enrollment, Subject, Chapter, Topic, VideoAsset, Note, Book, Test, Question, TestAttempt, TimetableEntry, Reminder, Homework, Attendance, Announcement, AuditEvent.
+
+## Deployment gate before real login
+1. Provision backend/database without embedding credentials in the app.
+2. Configure HTTPS domain and server-side secrets.
+3. Implement password hashing, token rotation, rate limits and role checks.
+4. Run API and security tests.
+5. Configure Android API base URL.
+6. Wire AuthRepository to the real API and only then enable successful sign-in states.
+
+No real sign-in is possible until these steps are completed.

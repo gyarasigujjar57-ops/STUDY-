@@ -8,6 +8,8 @@ This folder contains the first deployable backend slice. It is source code only;
 - Login attempt throttling stored in D1.
 - Authenticated `/v1/me`.
 - Admin-only course list/create/update/archive endpoint. New courses start as drafts.
+- Public `GET /v1/courses` returns only published course metadata for the Android catalogue.
+- `0002_single_owner.sql` adds a database-level unique owner guard for concurrent bootstrap attempts.
 - Audit events for course create/update.
 - CORS allows the configured `ADMIN_ORIGIN` only.
 
@@ -33,6 +35,7 @@ The endpoint creates the first owner only. It returns access and refresh tokens;
 - `POST /v1/auth/refresh` — JSON refreshToken; rotates both tokens.
 - `POST /v1/auth/logout` — JSON refreshToken; revokes session.
 - `GET /v1/me` — Bearer access token.
+- `GET /v1/courses` — public published-course catalogue; draft and archived rows are excluded.
 - `GET /v1/admin/courses` — admin/owner only.
 - `POST /v1/admin/courses` — admin/owner only; creates draft.
 - `PATCH /v1/admin/courses/:id` — admin/owner only; update title/description/status.
@@ -42,5 +45,15 @@ The endpoint creates the first owner only. It returns access and refresh tokens;
 - Keep bootstrap secret server-side; use it once, then rotate/remove it from Worker secrets.
 - Login throttling here is a baseline per IP+email key; add Cloudflare rate limiting/WAF before public production use.
 - Add verified email/password recovery, student registration/invitations, role-management UI, batch scoping, content/test endpoints and automated security tests before opening to students.
-- This initial slice does not yet connect the Android app or the admin HTML page.
+- `admin/index.html` and the Android Courses tab are wired to these API routes in source. They will only work after the Worker and D1 are deployed, the Admin origin is allowed, and the Worker URL is configured in both clients.
 - Cloudflare free-tier limits and availability can change; no unlimited/free-forever hosting promise is made.
+
+
+## Client connection steps
+1. Host `admin/index.html` on HTTPS (for example, a static site host).
+2. Set Worker variable `ADMIN_ORIGIN` to the exact origin only (scheme + host; no path), for example `https://your-admin-host.example`.
+3. Sign in on the Admin page using the first owner credentials. Create a course as Draft, then edit it to Published.
+4. In Android > Courses, enter the deployed Worker HTTPS URL once. The app stores it locally and requests `GET /v1/courses`.
+5. Confirm the published course appears. Draft and Archived courses must not appear.
+
+The Admin page stores the API base URL in browser local storage, but does not persist access tokens across reloads. The Android app stores only the API base URL in app preferences. The public student endpoint exposes published course title/description only; do not put private student data in course descriptions.

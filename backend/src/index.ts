@@ -76,6 +76,9 @@ async function body(request: Request): Promise<Record<string, unknown>> {
 function text(value: unknown, max = 200): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
+function rawText(value: unknown, max = 256): string {
+  return typeof value === "string" ? value.slice(0, max) : "";
+}
 async function rateLimit(env: Env, key: string): Promise<boolean> {
   const now = Math.floor(Date.now() / 1000);
   await env.DB.prepare("DELETE FROM login_attempts WHERE window_started_at < ?").bind(now - 900).run();
@@ -119,7 +122,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!env.BOOTSTRAP_SECRET || !safeEqual(supplied, env.BOOTSTRAP_SECRET)) return json({ error: "NOT_AUTHORIZED" }, 401);
     const existing = await env.DB.prepare("SELECT id FROM users WHERE role IN ('admin','owner') LIMIT 1").first();
     if (existing) return json({ error: "BOOTSTRAP_CLOSED" }, 409);
-    const email = text(data.email, 254).toLowerCase(); const name = text(data.displayName, 80); const password = text(data.password, 256);
+    const email = text(data.email, 254).toLowerCase(); const name = text(data.displayName, 80); const password = rawText(data.password, 256);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || name.length < 2 || password.length < 12) return json({ error: "INVALID_INPUT", message: "Valid email, display name and password of at least 12 characters are required." }, 400);
     const salt = randomToken(); const hash = await passwordHash(password, salt); const id = crypto.randomUUID();
     try {
@@ -131,7 +134,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
   }
 
   if (method === "POST" && path === "/v1/auth/login") {
-    const data = await body(request); const email = text(data.email, 254).toLowerCase(); const password = text(data.password, 256);
+    const data = await body(request); const email = text(data.email, 254).toLowerCase(); const password = rawText(data.password, 256);
     const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
     const key = await digest(ip + ":" + email);
     if (!await rateLimit(env, key)) return json({ error: "TOO_MANY_ATTEMPTS" }, 429);
@@ -158,6 +161,11 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const data = await body(request); const token = text(data.refreshToken, 256);
     if (token) await env.DB.prepare("DELETE FROM sessions WHERE refresh_hash=?").bind(await digest(token)).run();
     return json({ ok: true });
+  }
+
+  if (method === "GET" && path === "/v1/courses") {
+    const result = await env.DB.prepare("SELECT id,title,description,updated_at FROM courses WHERE status = 'published' ORDER BY updated_at DESC").all<Pick<CourseRow, "id" | "title" | "description" | "updated_at">>();
+    return json({ courses: result.results });
   }
 
   const session = await authenticate(request, env);

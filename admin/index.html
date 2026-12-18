@@ -18,7 +18,17 @@ button,input,textarea,select{font:inherit}.shell{max-width:1200px;margin:auto;pa
 <div class="field"><label for="email">Admin email</label><input class="input" id="email" type="email" autocomplete="username"></div>
 <div class="field"><label for="password">Password</label><input class="input" id="password" type="password" autocomplete="current-password"></div>
 <button class="btn full" id="loginBtn">Secure sign in</button><div class="status" id="loginStatus"></div>
-<div class="notice">Owner account must first be created once using the protected bootstrap endpoint from a trusted terminal. The bootstrap secret is never entered or stored on this page. Only admin/owner roles can open this panel.</div>
+<button class="btn secondary full" id="showSetupBtn" style="margin-top:12px">First-time Owner Setup</button>
+<div id="setupPanel" class="hidden" style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px">
+ <div class="eyebrow">ONE-TIME SETUP</div>
+ <p class="muted">Create the first Owner account. Choose your own password; do not share it in chat.</p>
+ <div class="field"><label for="bootstrapSecret">One-time setup code</label><input class="input" id="bootstrapSecret" type="password" autocomplete="off"></div>
+ <div class="field"><label for="ownerName">Owner display name</label><input class="input" id="ownerName" maxlength="80" autocomplete="name"></div>
+ <div class="field"><label for="ownerEmail">Owner email</label><input class="input" id="ownerEmail" type="email" autocomplete="email"></div>
+ <div class="field"><label for="ownerPassword">Create password (minimum 12 characters)</label><input class="input" id="ownerPassword" type="password" minlength="12" autocomplete="new-password"></div>
+ <button class="btn full" id="bootstrapBtn">Create Owner Account</button>
+ <div class="status" id="setupStatus"></div>
+</div>
 </section>
 
 <section id="appView" class="hidden">
@@ -114,6 +124,26 @@ async function saveCourse(){
  }catch(error){setStatus("editorStatus",error.message,"error")}
  finally{$("saveCourseBtn").disabled=false}
 }
+async function bootstrapOwner(){
+ apiBase=$("apiUrl").value.trim().replace(/\/$/,"");
+ if(!apiBase.startsWith("https://")){setStatus("setupStatus","Enter a valid HTTPS Worker URL.","error");return}
+ const secret=$("bootstrapSecret").value;
+ const displayName=$("ownerName").value.trim(),email=$("ownerEmail").value.trim(),password=$("ownerPassword").value;
+ if(!secret||displayName.length<2||!email||password.length<12){setStatus("setupStatus","Complete all fields. Password must be at least 12 characters.","error");return}
+ $("bootstrapBtn").disabled=true;setStatus("setupStatus","Creating the first Owner account...");
+ try{
+  const response=await fetch(apiBase+"/v1/admin/bootstrap",{method:"POST",headers:{"Content-Type":"application/json","X-Bootstrap-Secret":secret},body:JSON.stringify({displayName,email,password})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.message||data.error||("HTTP "+response.status));
+  accessToken=data.accessToken;refreshToken=data.refreshToken;currentUser=data.user;localStorage.setItem("drs_api_base",apiBase);
+  $("ownerPassword").value="";$("bootstrapSecret").value="";$("loginView").classList.add("hidden");$("appView").classList.remove("hidden");
+  $("whoami").textContent=(currentUser.displayName||currentUser.email)+" • owner";
+  setConnected(true);await loadCourses();
+ }catch(error){setStatus("setupStatus",error.message,"error")}
+ finally{$("bootstrapBtn").disabled=false}
+}
+$("showSetupBtn").addEventListener("click",()=>{$("setupPanel").classList.toggle("hidden")});
+$("bootstrapBtn").addEventListener("click",bootstrapOwner);
 $("loginBtn").addEventListener("click",login);$("password").addEventListener("keydown",e=>{if(e.key==="Enter")login()});
 $("refreshBtn").addEventListener("click",loadCourses);$("newCourseBtn").addEventListener("click",()=>{resetEditor();$("editorCard").scrollIntoView({behavior:"smooth",block:"center"})});
 $("saveCourseBtn").addEventListener("click",saveCourse);$("cancelEditBtn").addEventListener("click",resetEditor);

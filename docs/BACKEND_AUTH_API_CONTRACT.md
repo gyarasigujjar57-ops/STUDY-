@@ -1,6 +1,6 @@
 # DRS Study World — Backend & Authentication Contract
 
-Status: partially implemented in source under `backend/`. The Cloudflare Worker and D1 schema are committed but are not deployed; no live database, domain, production secret or verified authentication service is configured.
+Status: first backend slice deployed. Cloudflare Worker `drs-study-world-api`, D1 database `drs-study-world`, and Cloudflare Pages Admin site are provisioned. The first Owner account is not created yet because `BOOTSTRAP_SECRET` still needs to be added. Runtime/end-to-end verification is pending.
 
 ## Architecture
 - Android Compose UI -> repository interfaces -> HTTPS API client.
@@ -77,7 +77,7 @@ User, Role, Permission, Course, Batch, Enrollment, Subject, Chapter, Topic, Vide
 
 ## Implementation status
 - Implemented in source: first-owner bootstrap, PBKDF2 password hashing, hashed opaque tokens, refresh rotation, logout, login throttling, `/v1/me`, admin-only course list/create/update and audit events.
-- Client source wiring now exists: Admin HTML uses login/refresh/logout and course CRUD routes; Android Courses tab reads the published-only `/v1/courses` endpoint. The Worker/D1 deployment is still pending.
+- Client wiring exists and the Admin Panel is deployed: Admin HTML uses login/refresh/logout and course CRUD routes; Android Courses tab reads the published-only `/v1/courses` endpoint. Worker and D1 are deployed/provisioned; first-owner bootstrap and runtime testing are pending.
 - Not implemented: student sign-up/invitations, verified password recovery, complete content/test/batch endpoints, role-management UI, deployment and end-to-end security tests. Student account sign-in is not yet wired into Android.
 
 ## Deployment gate before real login
@@ -88,4 +88,4 @@ User, Role, Permission, Course, Batch, Enrollment, Subject, Chapter, Topic, Vide
 5. Configure Android API base URL.
 6. Wire AuthRepository to the real API and only then enable successful sign-in states.
 
-No live sign-in or student catalogue sync is possible until the Worker and D1 are deployed, migrations are applied, CORS is configured, and the clients point to the deployed Worker URL.
+No live sign-in is possible until `BOOTSTRAP_SECRET` is set and the first Owner is created. End-to-end sign-in and catalogue sync must still be tested on the live clients.

@@ -1,0 +1,144 @@
+package com.drs.studyworld
+
+import android.content.Context
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+data class PublishedCourse(val id: String, val title: String, val description: String)
+
+private suspend fun fetchPublishedCourses(baseUrl: String): List<PublishedCourse> = withContext(Dispatchers.IO) {
+    val connection = URL(baseUrl.trimEnd('/') + "/v1/courses").openConnection() as HttpURLConnection
+    try {
+        connection.requestMethod = "GET"
+        connection.connectTimeout = 10000
+        connection.readTimeout = 10000
+        connection.setRequestProperty("Accept", "application/json")
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+        val payload = stream.bufferedReader().use { it.readText() }
+        if (code !in 200..299) error("Server returned HTTP " + code)
+        val array = JSONObject(payload).optJSONArray("courses") ?: return@withContext emptyList()
+        buildList {
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                add(PublishedCourse(item.optString("id"), item.optString("title"), item.optString("description")))
+            }
+        }
+    } finally {
+        connection.disconnect()
+    }
+}
+
+@Composable
+fun RemoteCoursesScreen() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("study_api", Context.MODE_PRIVATE) }
+    var endpoint by remember { mutableStateOf(prefs.getString("base_url", "") ?: "") }
+    var endpointInput by remember { mutableStateOf(endpoint) }
+    var courses by remember { mutableStateOf<List<PublishedCourse>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("Cloudflare Worker URL set karke Save & Connect dabayein.") }
+    val scope = rememberCoroutineScope()
+
+    fun loadCourses() {
+        val clean = endpointInput.trim().trimEnd('/')
+        if (!clean.startsWith("https://") || clean.contains("YOUR-WORKER")) {
+            message = "Valid deployed HTTPS Worker URL enter karein."
+            return
+        }
+        endpoint = clean
+        prefs.edit().putString("base_url", clean).apply()
+        loading = true
+        message = "Published courses load ho rahe hain..."
+        scope.launch {
+            try {
+                courses = fetchPublishedCourses(clean)
+                message = if (courses.isEmpty()) "Abhi koi published course nahi hai." else courses.size.toString() + " published course(s) loaded."
+            } catch (error: Exception) {
+                message = "Connection nahi hua: " + (error.message ?: "Network error")
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    LaunchedEffect(endpoint) {
+        if (endpoint.startsWith("https://") && !endpoint.contains("YOUR-WORKER")) {
+            loading = true
+            try {
+                courses = fetchPublishedCourses(endpoint)
+                message = if (courses.isEmpty()) "Abhi koi published course nahi hai." else courses.size.toString() + " published course(s) loaded."
+            } catch (error: Exception) {
+                message = "Connection nahi hua: " + (error.message ?: "Network error")
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("LIVE COURSE CATALOGUE", color = Color(0xFFE8C36A), fontSize = 11.sp)
+        Text("Admin ke Published Courses", color = Color(0xFFF4F7FC), fontSize = 24.sp)
+        Text("Yahan sirf wahi courses aayenge jinhe Admin Panel se Published kiya gaya hai.", color = Color(0xFF9BAFC7), fontSize = 12.sp)
+        OutlinedTextField(
+            value = endpointInput,
+            onValueChange = { endpointInput = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Cloudflare Worker HTTPS URL") },
+            placeholder = { Text("https://your-worker.workers.dev") }
+        )
+        Button(onClick = { loadCourses() }, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
+            Text("Save & Connect / Refresh")
+        }
+        if (loading) CircularProgressIndicator()
+        Text(message, color = Color(0xFF9BAFC7), fontSize = 12.sp)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(courses, key = { it.id }) { course ->
+                Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF101F33))) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                        Text(course.title, color = Color(0xFFF4F7FC), fontSize = 16.sp)
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            course.description.ifBlank { "Course details Admin Panel se add honge." },
+                            color = Color(0xFF9BAFC7),
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

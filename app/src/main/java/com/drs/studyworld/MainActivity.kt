@@ -56,6 +56,8 @@ import androidx.compose.material.icons.rounded.Timelapse
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -192,10 +194,7 @@ private fun StudyWorldApp() {
                             title = "Your Saved Space",
                             subtitle = "Bookmarks and saved lessons will appear here when content is connected."
                         )
-                        else -> SimpleInfoScreen(
-                            title = "Student Profile",
-                            subtitle = "Your profile, preferences and learning records will be available here."
-                        )
+                        else -> LoginScreen()
                     }
                 }
             }
@@ -432,6 +431,34 @@ private fun ModuleDetailScreen(module: StudyModule, onBack: () -> Unit) {
                 Text("No demo lessons or fake progress are shown.", color = Muted, fontSize = 12.sp)
             }
         }
+    }
+}
+
+
+@Composable
+private fun LoginScreen() {
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("Sign in will activate after the backend is connected.") }
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 28.dp), verticalArrangement = Arrangement.Center) {
+        Text("STUDENT ACCESS", color = Gold, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        Text("Welcome back.", color = White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Sign in to your DRS learning account.", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp, bottom = 24.dp))
+        OutlinedTextField(value = email, onValueChange = { email = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Email address") })
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Password") })
+        Spacer(Modifier.height(18.dp))
+        Button(onClick = {
+            message = when {
+                email.isBlank() || password.isBlank() -> "Enter both email and password."
+                else -> "Backend is not connected yet. No login request was sent and no account was verified."
+            }
+        }, modifier = Modifier.fillMaxWidth()) { Text("Sign in") }
+        Spacer(Modifier.height(14.dp))
+        Text(message, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+        Spacer(Modifier.height(18.dp))
+        Text("Account creation and password recovery will be enabled through the secured backend.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
     }
 }
 

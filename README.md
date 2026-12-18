@@ -33,6 +33,9 @@ An offline-first, admin-managed study platform for Android.
 
 ## Current status
 - Premium Compose dashboard, module navigation, animated screen transitions and ambient hero glow are committed.
+- Student sign-in screen shell, authentication DTOs and repository interface are committed; authentication is not connected to a server.
+- Responsive admin front-end preview is in `admin/index.html`; its changes are local to the page and are not persisted or published to students.
+- API/authentication design is documented in `docs/BACKEND_AUTH_API_CONTRACT.md`.
 - Premium visual and motion tokens are documented in `docs/PREMIUM_UI_MOTION_BLUEPRINT.md`.
-- Backend, real content, admin panel, persistence and production video/test features are not implemented yet.
+- Production backend, database, real authentication, secure admin sessions, content persistence and production video/test features are not implemented yet.
 - Build verification has not been run; no release APK is available yet.

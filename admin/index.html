@@ -50,9 +50,9 @@ button,input,textarea,select{font:inherit}.shell{max-width:1200px;margin:auto;pa
 </section>
 </div>
 <script>
-let apiBase="",accessToken="",refreshToken="",currentUser=null,editingId=null,courses=[];
+let apiBase="https://drs-study-world-api.gyarasigujjar57.workers.dev",accessToken="",refreshToken="",currentUser=null,editingId=null,courses=[];
 const $=id=>document.getElementById(id);
-apiBase=localStorage.getItem("drs_api_base")||"";
+apiBase=localStorage.getItem("drs_api_base")||apiBase;
 $("apiUrl").value=apiBase;
 function setStatus(id,message,type=""){const el=$(id);el.textContent=message;el.className="status "+type}
 function setConnected(value){$("connectionPill").textContent=value?"API CONNECTED":"NOT CONNECTED";$("connectionPill").style.color=value?"#83e0bb":"#e8c36a"}

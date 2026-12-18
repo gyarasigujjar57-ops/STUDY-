@@ -63,7 +63,7 @@ private suspend fun fetchPublishedCourses(baseUrl: String): List<PublishedCourse
 fun RemoteCoursesScreen() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("study_api", Context.MODE_PRIVATE) }
-    var endpoint by remember { mutableStateOf(prefs.getString("base_url", "") ?: "") }
+    var endpoint by remember { mutableStateOf(prefs.getString("base_url", "https://drs-study-world-api.gyarasigujjar57.workers.dev") ?: "https://drs-study-world-api.gyarasigujjar57.workers.dev") }
     var endpointInput by remember { mutableStateOf(endpoint) }
     var courses by remember { mutableStateOf<List<PublishedCourse>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }

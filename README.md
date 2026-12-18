@@ -32,4 +32,7 @@ An offline-first, admin-managed study platform for Android.
 “Free forever” cannot be guaranteed for third-party hosting, bandwidth, domains or platform services. The project will avoid mandatory paid services and be designed for portability, but free-tier quotas and provider terms can change.
 
 ## Current status
-Repository initialized. The starter implementation is under development; no release APK is available yet.
+- Premium Compose dashboard, module navigation, animated screen transitions and ambient hero glow are committed.
+- Premium visual and motion tokens are documented in `docs/PREMIUM_UI_MOTION_BLUEPRINT.md`.
+- Backend, real content, admin panel, persistence and production video/test features are not implemented yet.
+- Build verification has not been run; no release APK is available yet.

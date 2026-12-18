@@ -1,6 +1,6 @@
 # DRS Study World — Backend & Authentication Contract
 
-Status: design contract only. No backend server, database, identity provider or production credentials are configured.
+Status: partially implemented in source under `backend/`. The Cloudflare Worker and D1 schema are committed but are not deployed; no live database, domain, production secret or verified authentication service is configured.
 
 ## Architecture
 - Android Compose UI -> repository interfaces -> HTTPS API client.
@@ -73,6 +73,10 @@ Student endpoints return published content only and enforce batch/course access 
 
 ## Suggested core resources
 User, Role, Permission, Course, Batch, Enrollment, Subject, Chapter, Topic, VideoAsset, Note, Book, Test, Question, TestAttempt, TimetableEntry, Reminder, Homework, Attendance, Announcement, AuditEvent.
+
+## Implementation status
+- Implemented in source: first-owner bootstrap, PBKDF2 password hashing, hashed opaque tokens, refresh rotation, logout, login throttling, `/v1/me`, admin-only course list/create/update and audit events.
+- Not implemented: Android API client wiring, Admin HTML API wiring, student sign-up/invitations, verified password recovery, complete content/test/batch endpoints, role-management UI, deployment and end-to-end security tests.
 
 ## Deployment gate before real login
 1. Provision backend/database without embedding credentials in the app.

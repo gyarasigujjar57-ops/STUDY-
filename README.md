@@ -13,8 +13,8 @@ An offline-first, admin-managed study platform for Android.
 
 ## Planned architecture
 - Android: Kotlin, Jetpack Compose, AndroidX Media3, Room, WorkManager.
-- Admin: web dashboard (planned).
-- Backend: replaceable API layer; avoid hard dependency on one hosting vendor.
+- Admin: static web dashboard in `admin/index.html`; signs in through the Worker API and manages courses.
+- Backend: Cloudflare Worker API + D1 for the current implementation; keep the API boundary replaceable.
 - Video: external streaming/CDN URL configured by admin; enforce authorized playback where supported.
 
 ## Development phases
@@ -33,10 +33,11 @@ An offline-first, admin-managed study platform for Android.
 
 ## Current status
 - Premium Compose dashboard, module navigation, animated screen transitions and ambient hero glow are committed.
-- Student sign-in screen shell, authentication DTOs and repository interface are committed; authentication is not connected to a server.
-- Responsive admin front-end preview is in `admin/index.html`; its changes are local to the page and are not persisted or published to students.
+- Admin Panel now has API-based sign-in and course create/edit/publish/archive workflows. The access token stays in page memory; the API URL is saved in browser local storage.
+- Android Courses tab now calls the public published-course endpoint and displays the same course records; the Worker HTTPS URL is entered once in the app and stored in app preferences.
+- Admin course changes are persisted through the Worker API to D1 when deployed; draft/archived courses are hidden from the student catalogue.
 - API/authentication design is documented in `docs/BACKEND_AUTH_API_CONTRACT.md`.
 - Premium visual and motion tokens are documented in `docs/PREMIUM_UI_MOTION_BLUEPRINT.md`.
-- First backend source slice is committed under `backend/`: Cloudflare Worker routes, D1 schema, admin bootstrap, login/refresh/logout, `/v1/me`, admin course CRUD and audit records. It is not deployed or connected to a live D1 database yet.
-- Admin HTML and Android login are still not connected to this API. Student registration, password recovery, batch/content/test APIs and full role-management UI remain pending.
+- Backend source under `backend/` includes Worker auth, admin course CRUD, audit records and `GET /v1/courses` (published courses only). D1 migrations `0001` and `0002` define the schema and single-owner guard. This source is not deployed or connected to a live D1 database yet.
+- Cloudflare resource provisioning, migration execution, Worker deployment, exact CORS origin configuration, live credentials and end-to-end tests remain pending. Student login, batch/content/test APIs and full role-management UI remain pending.
 - Build verification has not been run; no release APK is available yet.

@@ -40,16 +40,23 @@ button,input,textarea,select{font:inherit}.shell{max-width:1200px;margin:auto;pa
 </section>
 </div>
 <script>
-let apiBase="",accessToken="",currentUser=null,editingId=null,courses=[];
+let apiBase="",accessToken="",refreshToken="",currentUser=null,editingId=null,courses=[];
 const $=id=>document.getElementById(id);
 apiBase=localStorage.getItem("drs_api_base")||"";
 $("apiUrl").value=apiBase;
 function setStatus(id,message,type=""){const el=$(id);el.textContent=message;el.className="status "+type}
 function setConnected(value){$("connectionPill").textContent=value?"API CONNECTED":"NOT CONNECTED";$("connectionPill").style.color=value?"#83e0bb":"#e8c36a"}
-async function api(path,options={}){
+async function api(path,options={},allowRefresh=true){
  const headers={"Accept":"application/json","Content-Type":"application/json",...(options.headers||{})};
  if(accessToken)headers.Authorization="Bearer "+accessToken;
  const response=await fetch(apiBase+path,{...options,headers});
+ if(response.status===401&&refreshToken&&allowRefresh&&path!=="/v1/auth/refresh"&&path!=="/v1/auth/login"){
+  const refreshed=await fetch(apiBase+"/v1/auth/refresh",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({refreshToken:refreshToken})});
+  const session=await refreshed.json().catch(()=>({}));
+  if(!refreshed.ok){accessToken="";refreshToken="";throw new Error("Admin session expired. Please sign in again.");}
+  accessToken=session.accessToken;refreshToken=session.refreshToken;
+  return api(path,options,false);
+ }
  const data=await response.json().catch(()=>({error:"INVALID_RESPONSE"}));
  if(!response.ok)throw new Error(data.message||data.error||("HTTP "+response.status));
  return data;
@@ -62,7 +69,7 @@ async function login(){
   const data=await api("/v1/auth/login",{method:"POST",body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});
   const roles=data.user?.roles||[];
   if(!roles.includes("admin")&&!roles.includes("owner")){accessToken="";throw new Error("This account does not have Admin/Owner permission.")}
-  accessToken=data.accessToken;currentUser=data.user;localStorage.setItem("drs_api_base",apiBase);
+  accessToken=data.accessToken;refreshToken=data.refreshToken;currentUser=data.user;localStorage.setItem("drs_api_base",apiBase);
   $("password").value="";$("loginView").classList.add("hidden");$("appView").classList.remove("hidden");
   $("whoami").textContent=(currentUser.displayName||currentUser.email)+" • "+roles.join(", ");
   setConnected(true);await loadCourses();

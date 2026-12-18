@@ -37,5 +37,6 @@ An offline-first, admin-managed study platform for Android.
 - Responsive admin front-end preview is in `admin/index.html`; its changes are local to the page and are not persisted or published to students.
 - API/authentication design is documented in `docs/BACKEND_AUTH_API_CONTRACT.md`.
 - Premium visual and motion tokens are documented in `docs/PREMIUM_UI_MOTION_BLUEPRINT.md`.
-- Production backend, database, real authentication, secure admin sessions, content persistence and production video/test features are not implemented yet.
+- First backend source slice is committed under `backend/`: Cloudflare Worker routes, D1 schema, admin bootstrap, login/refresh/logout, `/v1/me`, admin course CRUD and audit records. It is not deployed or connected to a live D1 database yet.
+- Admin HTML and Android login are still not connected to this API. Student registration, password recovery, batch/content/test APIs and full role-management UI remain pending.
 - Build verification has not been run; no release APK is available yet.

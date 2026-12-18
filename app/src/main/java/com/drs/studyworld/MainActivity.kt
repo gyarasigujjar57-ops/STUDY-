@@ -3,107 +3,303 @@ package com.drs.studyworld
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Book
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.QueryStats
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Timelapse
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val Night = Color(0xFF07111F)
+private val Panel = Color(0xFF101F33)
+private val PanelLight = Color(0xFF172A43)
+private val ElectricBlue = Color(0xFF36B7FF)
+private val Gold = Color(0xFFE8C36A)
+private val Muted = Color(0xFF9BAFC7)
+private val White = Color(0xFFF4F7FC)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    StudyHomeScreen()
+                Surface(color = Night, modifier = Modifier.fillMaxSize()) {
+                    StudyWorldApp()
                 }
             }
         }
     }
 }
 
-private data class StudySection(
+private data class StudyModule(
     val title: String,
-    val subtitle: String
+    val subtitle: String,
+    val symbol: String,
+    val accent: Color
 )
 
-private val sections = listOf(
-    StudySection("Video Classes", "Recorded streaming classes"),
-    StudySection("My Batches", "Your courses and batches"),
-    StudySection("Syllabus", "Subjects, chapters and topics"),
-    StudySection("Notes", "Class notes and study material"),
-    StudySection("Books", "Digital library"),
-    StudySection("Tests", "Daily, chapter and mock tests"),
-    StudySection("Revision", "Flashcards and repeat practice"),
-    StudySection("Timetable", "Your daily study plan"),
-    StudySection("Reminders", "Study, water, meals and breaks"),
-    StudySection("Homework", "Assigned learning tasks"),
-    StudySection("Attendance", "Class attendance record"),
-    StudySection("Government Jobs", "Recruitment and exam updates"),
-    StudySection("Progress", "Learning and test performance"),
-    StudySection("Doubt Center", "Ask and review questions")
+private val modules = listOf(
+    StudyModule("Video Classes", "Recorded lessons • Streaming", "▶", ElectricBlue),
+    StudyModule("My Batches", "Your courses and learning groups", "▦", Gold),
+    StudyModule("Syllabus", "Subjects, chapters and topics", "◎", Color(0xFF9A8BFF)),
+    StudyModule("Notes", "Class notes and study material", "▤", Color(0xFF4ED6B0)),
+    StudyModule("Books", "Your digital library", "▣", Color(0xFFFFA86B)),
+    StudyModule("Test Center", "Daily, chapter and mock tests", "✦", Color(0xFFFF7F9D)),
+    StudyModule("Revision", "Flashcards and repeat practice", "↻", Color(0xFF69C9FF)),
+    StudyModule("Timetable", "Your daily study plan", "◷", Gold),
+    StudyModule("Smart Reminders", "Study, water, meals and breaks", "♧", Color(0xFF65D5C0)),
+    StudyModule("Homework", "Assigned learning tasks", "✎", Color(0xFFB49BFF)),
+    StudyModule("Attendance", "Your class record", "✓", Color(0xFF69D99B)),
+    StudyModule("Government Jobs", "Recruitment and exam updates", "★", Color(0xFFFFB86B)),
+    StudyModule("Progress", "Learning and test analytics", "↗", ElectricBlue),
+    StudyModule("Doubt Center", "Questions and explanations", "?", Color(0xFFFF8FA3))
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+private data class BottomDestination(val label: String, val icon: ImageVector)
+
 @Composable
-private fun StudyHomeScreen() {
+private fun StudyWorldApp() {
+    var selectedTab by remember { mutableStateOf("Home") }
+    var selectedModule by remember { mutableStateOf<StudyModule?>(null) }
+
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("DRS Study World", fontWeight = FontWeight.Bold)
-                        Text(
-                            "Learn • Revise • Practice",
-                            style = MaterialTheme.typography.labelMedium
+        containerColor = Night,
+        bottomBar = {
+            NavigationBar(
+                containerColor = Color(0xFF0B192A),
+                contentColor = White
+            ) {
+                val destinations = listOf(
+                    BottomDestination("Home", Icons.Rounded.Home),
+                    BottomDestination("Courses", Icons.Rounded.School),
+                    BottomDestination("Saved", Icons.Rounded.Bookmark),
+                    BottomDestination("Profile", Icons.Rounded.Person)
+                )
+                destinations.forEach { destination ->
+                    NavigationBarItem(
+                        selected = selectedTab == destination.label && selectedModule == null,
+                        onClick = {
+                            selectedTab = destination.label
+                            selectedModule = null
+                        },
+                        icon = { Icon(destination.icon, contentDescription = destination.label) },
+                        label = { Text(destination.label, fontSize = 11.sp) }
+                    )
+                }
+            }
+        }
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF0B1B30), Night, Color(0xFF07101B))
+                    )
+                )
+        ) {
+            AnimatedContent(
+                targetState = selectedModule,
+                transitionSpec = {
+                    (fadeIn(tween(220)) + slideInHorizontally(tween(260)) { it / 12 }) togetherWith
+                        (fadeOut(tween(160)) + slideOutHorizontally(tween(200)) { -it / 12 })
+                },
+                label = "screen-transition"
+            ) { module ->
+                if (module != null) {
+                    ModuleDetailScreen(module = module, onBack = { selectedModule = null })
+                } else {
+                    when (selectedTab) {
+                        "Home" -> HomeDashboard(onModuleClick = { selectedModule = it })
+                        "Courses" -> ModuleListScreen(
+                            title = "Explore Learning",
+                            subtitle = "Choose a section to continue",
+                            onModuleClick = { selectedModule = it }
+                        )
+                        "Saved" -> SimpleInfoScreen(
+                            title = "Your Saved Space",
+                            subtitle = "Bookmarks and saved lessons will appear here when content is connected."
+                        )
+                        else -> SimpleInfoScreen(
+                            title = "Student Profile",
+                            subtitle = "Your profile, preferences and learning records will be available here."
                         )
                     }
                 }
-            )
+            }
         }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp)
+    }
+}
+
+@Composable
+private fun HomeDashboard(onModuleClick: (StudyModule) -> Unit) {
+    val infinite = rememberInfiniteTransition(label = "hero-glow")
+    val glow by infinite.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.85f,
+        animationSpec = infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "glow-alpha"
+    )
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "Welcome, Student",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
-            )
-            Text(
-                text = "Your complete study space",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(bottom = 14.dp)
-            )
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(bottom = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            Column(modifier = Modifier.weight(1f)) {
+                Text("DRS STUDY WORLD", color = Gold, fontSize = 12.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                Text("Your next level starts here.", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            }
+            IconButton(onClick = { }) {
+                Icon(Icons.Rounded.Notifications, contentDescription = "Notifications", tint = White)
+            }
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(ElectricBlue, Color(0xFF6556C9))))
+                    .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape),
+                contentAlignment = Alignment.Center
             ) {
-                items(sections) { section ->
-                    SectionCard(section)
+                Text("DRS", color = White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+            }
+        }
+
+        androidx.compose.foundation.lazy.LazyColumn(
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(18.dp, RoundedCornerShape(28.dp), ambientColor = ElectricBlue.copy(alpha = glow * 0.28f))
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(Color(0xFF163D64), Color(0xFF17294C), Color(0xFF342A52))
+                            )
+                        )
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
+                        .padding(20.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("LEARNING HUB", color = Color(0xFF9BD9FF), fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.weight(1f))
+                            Text("✦ PREMIUM UI", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Text("Build your future\none lesson at a time.", color = White, fontSize = 25.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Learn smarter. Practice better. Move forward.", color = Color(0xFFC2D5EA), fontSize = 13.sp)
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.White.copy(alpha = 0.12f))
+                                .padding(horizontal = 13.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.PlayCircle, contentDescription = null, tint = ElectricBlue, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(7.dp))
+                            Text("Explore your learning space", color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MetricCard("YOUR PLAN", "Stay consistent", Icons.Rounded.CalendarMonth, Gold, Modifier.weight(1f))
+                    MetricCard("PROGRESS", "Track learning", Icons.Rounded.QueryStats, ElectricBlue, Modifier.weight(1f))
+                }
+            }
+
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Explore Modules", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text("Everything you need to study", color = Muted, fontSize = 12.sp)
+                    }
+                    Icon(Icons.Rounded.Tune, contentDescription = null, tint = ElectricBlue)
+                }
+            }
+
+            items(modules.chunked(2).size) { index ->
+                Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                    modules.chunked(2)[index].forEach { module ->
+                        ModuleCard(module, Modifier.weight(1f), onClick = { onModuleClick(module) })
+                    }
+                    if (modules.chunked(2)[index].size == 1) Spacer(Modifier.weight(1f))
                 }
             }
         }
@@ -111,24 +307,143 @@ private fun StudyHomeScreen() {
 }
 
 @Composable
-private fun SectionCard(section: StudySection) {
+private fun MetricCard(title: String, value: String, icon: ImageVector, accent: Color, modifier: Modifier = Modifier) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
+        modifier = modifier,
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Panel)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Text(
-                text = section.title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = section.subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 5.dp)
-            )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) { Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(19.dp)) }
+            Spacer(Modifier.width(9.dp))
+            Column {
+                Text(title, color = Muted, fontSize = 9.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
+                Text(value, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
+    }
+}
+
+@Composable
+private fun ModuleCard(module: StudyModule, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    var pressed by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, tween(140), label = "card-press")
+    val accent by animateColorAsState(module.accent, tween(300), label = "card-accent")
+    Card(
+        modifier = modifier
+            .height(126.dp)
+            .clickable {
+                pressed = true
+                onClick()
+                pressed = false
+            },
+        shape = RoundedCornerShape(21.dp),
+        colors = CardDefaults.cardColors(containerColor = Panel),
+        elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(14.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier.size(36.dp).clip(RoundedCornerShape(12.dp))
+                        .background(accent.copy(alpha = 0.15f))
+                        .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(module.symbol, color = accent, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.weight(1f))
+                Text("↗", color = Muted, fontSize = 16.sp)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(module.title, color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(module.subtitle, color = Muted, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModuleListScreen(title: String, subtitle: String, onModuleClick: (StudyModule) -> Unit) {
+    Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
+        Text(title, color = White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+        Text(subtitle, color = Muted, modifier = Modifier.padding(top = 5.dp, bottom = 18.dp))
+        androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(modules) { module ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                        .background(Panel).clickable { onModuleClick(module) }.padding(15.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(module.symbol, color = module.accent, fontSize = 22.sp)
+                    Spacer(Modifier.width(13.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(module.title, color = White, fontWeight = FontWeight.Bold)
+                        Text(module.subtitle, color = Muted, fontSize = 11.sp)
+                    }
+                    Text("›", color = ElectricBlue, fontSize = 24.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModuleDetailScreen(module: StudyModule, onBack: () -> Unit) {
+    Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = White)
+            }
+            Text("BACK TO STUDY", color = Muted, fontSize = 11.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(28.dp))
+        Box(
+            modifier = Modifier.size(68.dp).clip(RoundedCornerShape(22.dp))
+                .background(module.accent.copy(alpha = 0.15f))
+                .border(1.dp, module.accent.copy(alpha = 0.4f), RoundedCornerShape(22.dp)),
+            contentAlignment = Alignment.Center
+        ) { Text(module.symbol, color = module.accent, fontSize = 30.sp, fontWeight = FontWeight.Bold) }
+        Spacer(Modifier.height(18.dp))
+        Text(module.title, color = White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+        Text(module.subtitle, color = Muted, modifier = Modifier.padding(top = 7.dp))
+        Spacer(Modifier.height(24.dp))
+        Card(
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = Panel)
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("MODULE READY FOR CONTENT", color = Gold, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "This section is connected to the app navigation. Its real lessons, tests and materials will appear after the content and admin services are integrated.",
+                    color = White,
+                    fontSize = 14.sp,
+                    lineHeight = 21.sp
+                )
+                Text("No demo lessons or fake progress are shown.", color = Muted, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SimpleInfoScreen(title: String, subtitle: String) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = ElectricBlue, modifier = Modifier.size(48.dp))
+        Spacer(Modifier.height(16.dp))
+        Text(title, color = White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        Text(subtitle, color = Muted, fontSize = 13.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }

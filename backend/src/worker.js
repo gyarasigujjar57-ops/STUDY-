@@ -7,7 +7,7 @@ function json(data, status = 200, headers = {}) {
 }
 function cors(request, env) {
   const origin = request.headers.get("Origin");
-  const h = new Headers({ "Vary": "Origin", "Access-Control-Allow-Methods": "GET,POST,PATCH,OPTIONS", "Access-Control-Allow-Headers": "Content-Type,Authorization" });
+  const h = new Headers({ "Vary": "Origin", "Access-Control-Allow-Methods": "GET,POST,PATCH,OPTIONS", "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Bootstrap-Secret" });
   if (origin && env.ADMIN_ORIGIN && origin === env.ADMIN_ORIGIN) h.set("Access-Control-Allow-Origin", origin);
   return h;
 }

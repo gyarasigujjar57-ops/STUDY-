@@ -45,6 +45,10 @@ async function body(request) {
 }
 function text(value, max = 200) { return typeof value === "string" ? value.trim().slice(0, max) : ""; }
 function rawText(value, max = 256) { return typeof value === "string" ? value.slice(0, max) : ""; }
+function validHttpsUrl(value) {
+  try { const parsed = new URL(value); return parsed.protocol === "https:" && !!parsed.hostname && !parsed.username && !parsed.password; }
+  catch { return false; }
+}
 async function createSession(env, user) {
   const accessToken = randomToken(), refreshToken = randomToken(), now = Math.floor(Date.now() / 1000);
   await env.DB.prepare("INSERT INTO sessions(id,user_id,access_hash,refresh_hash,access_expires_at,refresh_expires_at,created_at) VALUES(?,?,?,?,?,?,?)")
@@ -265,7 +269,7 @@ async function handle(request, env) {
       const data = await body(request), title = text(data.title, 120), description = text(data.description, 2000);
       if (title.length < 2) return json({ error: "INVALID_TITLE" }, 400);
       const thumbnail = text(data.thumbnailUrl, 2048);
-      if (thumbnail && !/^https:\/\//i.test(thumbnail)) return json({ error: "HTTPS_IMAGE_URL_REQUIRED" }, 400);
+      if (thumbnail && !validHttpsUrl(thumbnail)) return json({ error: "HTTPS_IMAGE_URL_REQUIRED" }, 400);
       const isFree = data.isFree === false ? 0 : 1, price = Math.max(0, Math.min(10000000, Number(data.priceRupees)||0));
       const discount = Math.max(0, Math.min(100, Number(data.discountPercent)||0)), duration = Math.max(0, Math.min(3650, Number(data.durationDays)||0));
       if (!isFree && price < 1) return json({ error: "PAID_COURSE_PRICE_REQUIRED" }, 400);
@@ -326,12 +330,12 @@ async function handle(request, env) {
     } else if (kind === "lessons") {
       const parentId = text(data.chapterId, 64), videoUrl = text(data.videoUrl, 2048);
       if (!await env.DB.prepare("SELECT id FROM chapters WHERE id=?").bind(parentId).first()) return json({ error: "CHAPTER_NOT_FOUND" }, 404);
-      if (videoUrl && !/^https:\/\//i.test(videoUrl)) return json({ error: "HTTPS_VIDEO_URL_REQUIRED" }, 400);
+      if (videoUrl && !validHttpsUrl(videoUrl)) return json({ error: "HTTPS_VIDEO_URL_REQUIRED" }, 400);
       await env.DB.prepare("INSERT INTO lessons(id,chapter_id,title,description,video_url,duration_seconds,sort_order,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'draft',?,?)").bind(id,parentId,title,description,videoUrl,Math.max(0,Math.min(86400,Number(data.durationSeconds)||0)),order,now,now).run();
     } else if (kind === "resources") {
       const parentId = text(data.chapterId, 64), resourceType = text(data.resourceType, 10), resourceUrl = text(data.resourceUrl, 2048);
       if (!await env.DB.prepare("SELECT id FROM chapters WHERE id=?").bind(parentId).first()) return json({ error: "CHAPTER_NOT_FOUND" }, 404);
-      if (!["note","pdf","link"].includes(resourceType) || !/^https:\/\//i.test(resourceUrl)) return json({ error: "INVALID_RESOURCE" }, 400);
+      if (!["note","pdf","link"].includes(resourceType) || !validHttpsUrl(resourceUrl)) return json({ error: "INVALID_RESOURCE" }, 400);
       await env.DB.prepare("INSERT INTO learning_resources(id,chapter_id,title,resource_type,resource_url,sort_order,status,created_at,updated_at) VALUES(?,?,?,?,?,?,'draft',?,?)").bind(id,parentId,title,resourceType,resourceUrl,order,now,now).run();
     } else {
       const parentId = text(data.chapterId, 64);

@@ -635,7 +635,7 @@ async function createMockTestFromPack(){
  const duration=Math.max(1,Math.min(600,Number($("contentDuration").value)||15));
  const totalMarks=questions.reduce((sum,q)=>sum+q.marks,0);
  const passMarks=Math.max(0,Math.min(totalMarks,Number($("passMarks").value)||Math.ceil(totalMarks*0.6)));
- const payload={chapterId,title,description:$("contentDescription").value.trim()||"Free practice mock test for all student accounts.",durationMinutes:duration,totalMarks,isFree:true,priceRupees:0,negativeMarking:Number($("negativeMarking").value)||0,passMarks,maxAttempts:Math.max(1,Math.min(100,Number($("maxAttempts").value)||3)),shuffleQuestions:$("shuffleQuestions").value==="1",autoSubmit:true};
+ const payload={chapterId,title,description:$("contentDescription").value.trim()||"Free practice mock test for all student accounts.",durationMinutes:duration,totalMarks,isFree:true,priceRupees:0,negativeMarking:Number($("negativeMarking").value)||0,passMarks,maxAttempts:Math.max(1,Math.min(100,Number($("maxAttempts").value)||3)),shuffleQuestions:$("shuffleQuestions").value==="1",autoSubmit:$("autoSubmit").value==="1"};
  const btn=$("createMockTestBtn");btn.disabled=true;setStatus("bulkStatus","Creating test draft...");
  let testId="";
  try{

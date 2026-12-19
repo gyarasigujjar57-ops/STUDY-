@@ -57,6 +57,18 @@ button,input,textarea,select{font:inherit}.shell{max-width:1500px;margin:auto;pa
  <div class="eyebrow">CURRICULUM BUILDER</div><h2 class="section-title">Subjects • Chapters • Lessons • Notes • Tests</h2>
  <p class="muted">Har item pehle Draft save hoga. Publish karne ke baad hi student app ke public curriculum API me aayega.</p>
   <div class="card" style="border:1px solid #3b8068;background:rgba(32,105,78,.12);padding:14px;margin:12px 0"><strong>₹0 External-Link Mode</strong><p class="muted" style="margin:6px 0 0">Video, PDF aur notes yahan upload nahi hote. Sirf HTTPS link save hota hai; isse DRS Cloud storage use nahi hoti. Video ke liye YouTube link aur PDF ke liye direct, publicly accessible PDF link dein. Provider ki apni limits/availability lagu rahegi.</p></div>
+ <div class="card" style="border:1px solid #3b8068;background:rgba(32,105,78,.10);padding:15px;margin:14px 0">
+  <div class="eyebrow">NO-MANUAL-ID TEST WIZARD</div><h3 class="section-title">Course → Subject → Chapter → Test</h3>
+  <p class="muted">Dropdown se hierarchy select karein. ID khud fill hoga; naye items ke liye pehle parent select karein.</p>
+  <div class="editor">
+   <div class="field"><label>1. Course</label><select class="input" id="wizCourse"><option value="">Select course</option></select></div>
+   <div class="field"><label>2. Subject</label><select class="input" id="wizSubject" disabled><option value="">Select subject</option></select></div>
+   <div class="field"><label>3. Chapter</label><select class="input" id="wizChapter" disabled><option value="">Select chapter</option></select></div>
+   <div class="field"><label>4. Existing Test (optional)</label><select class="input" id="wizTest" disabled><option value="">Select test</option></select></div>
+  </div>
+  <div class="row"><button class="btn secondary" id="wizUseParentBtn" type="button">Use selected parent for Content Type</button><button class="btn secondary" id="wizUseTestBtn" type="button">Use selected Test for MCQ import</button><button class="btn secondary" id="wizRefreshBtn" type="button">Refresh hierarchy</button></div>
+  <div class="status" id="wizStatus">Select a course to begin.</div>
+ </div>
  <div class="editor">
   <div class="field"><label>Content type</label><select class="input" id="contentKind"><option value="subjects">Subject</option><option value="chapters">Chapter</option><option value="lessons">Recorded video lesson</option><option value="resources">Notes / PDF / Link</option><option value="tests">Test</option></select></div>
   <div class="field"><label>Parent ID</label><input class="input" id="contentParent" placeholder="Course / Subject / Chapter ID"></div>
@@ -319,7 +331,7 @@ async function login(){
   accessToken=data.accessToken;refreshToken=data.refreshToken;currentUser=data.user;localStorage.setItem("drs_api_base",apiBase);
   $("password").value="";$("loginView").classList.add("hidden");$("appView").classList.remove("hidden");
   $("whoami").textContent=(currentUser.displayName||currentUser.email)+" • "+roles.join(", ");
-  setConnected(true);await loadCourses();
+  setConnected(true);await loadCourses();await loadWizardCourses();await loadWizardCourses();
  }catch(error){accessToken="";setStatus("loginStatus",error.message,"error")}
  finally{$("loginBtn").disabled=false}
 }
@@ -388,6 +400,47 @@ $("loginBtn").addEventListener("click",login);$("password").addEventListener("ke
 $("refreshBtn").addEventListener("click",loadCourses);$("newCourseBtn").addEventListener("click",()=>{resetEditor();$("editorCard").scrollIntoView({behavior:"smooth",block:"center"})});
 $("saveCourseBtn").addEventListener("click",saveCourse);$("cancelEditBtn").addEventListener("click",resetEditor);
 
+async function loadWizardCourses(){
+ fillSelect("wizCourse",courses.filter(x=>x.status==="published"||x.status==="draft"),"Select course");
+ fillSelect("wizSubject",[],"Select subject");fillSelect("wizChapter",[],"Select chapter");fillSelect("wizTest",[],"Select test");
+ setStatus("wizStatus","Course list ready. Select a course.");
+}
+async function loadWizardSubjects(){
+ fillSelect("wizSubject",[],"Select subject");fillSelect("wizChapter",[],"Select chapter");fillSelect("wizTest",[],"Select test");
+ if(!$("wizCourse").value)return;
+ try{const d=await api("/v1/admin/learning/subjects?courseId="+encodeURIComponent($("wizCourse").value));fillSelect("wizSubject",d.items||[],"Select subject");setStatus("wizStatus",(d.items||[]).length+" subject(s) loaded.","ok")}
+ catch(e){setStatus("wizStatus",e.message,"error")}
+}
+async function loadWizardChapters(){
+ fillSelect("wizChapter",[],"Select chapter");fillSelect("wizTest",[],"Select test");
+ if(!$("wizSubject").value)return;
+ try{const d=await api("/v1/admin/learning/chapters?subjectId="+encodeURIComponent($("wizSubject").value));fillSelect("wizChapter",d.items||[],"Select chapter");setStatus("wizStatus",(d.items||[]).length+" chapter(s) loaded.","ok")}
+ catch(e){setStatus("wizStatus",e.message,"error")}
+}
+async function loadWizardTests(){
+ fillSelect("wizTest",[],"Select test");
+ if(!$("wizChapter").value)return;
+ try{const d=await api("/v1/admin/learning/tests?chapterId="+encodeURIComponent($("wizChapter").value));fillSelect("wizTest",d.items||[],"Select test");setStatus("wizStatus",(d.items||[]).length+" test(s) loaded.","ok")}
+ catch(e){setStatus("wizStatus",e.message,"error")}
+}
+function useWizardParent(){
+ const kind=$("contentKind").value;
+ const parent=kind==="subjects"?$("wizCourse").value:kind==="chapters"?$("wizSubject").value:$("wizChapter").value;
+ if(!parent){setStatus("wizStatus","Is Content Type ke liye pehle sahi parent select karein.","error");return}
+ $("contentParent").value=parent;
+ setStatus("wizStatus","Parent ID selected automatically for "+kind+".","ok");
+}
+$("wizCourse").addEventListener("change",loadWizardSubjects);
+$("wizSubject").addEventListener("change",loadWizardChapters);
+$("wizChapter").addEventListener("change",loadWizardTests);
+$("wizUseParentBtn").addEventListener("click",useWizardParent);
+$("wizUseTestBtn").addEventListener("click",()=>{
+ const id=$("wizTest").value;
+ if(!id){setStatus("wizStatus","Pehle existing test select karein.","error");return}
+ $("questionTestId").value=id;$("publishKind").value="tests";$("publishId").value=id;
+ setStatus("wizStatus","Selected Test ID MCQ import field mein set ho gaya.","ok");
+});
+$("wizRefreshBtn").addEventListener("click",loadWizardCourses);
 function syncContentFields(){
  const k=$("contentKind").value;
  $("contentUrlWrap").classList.toggle("hidden",!(k==="lessons"||k==="resources"));

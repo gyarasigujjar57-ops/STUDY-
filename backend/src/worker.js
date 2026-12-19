@@ -219,9 +219,9 @@ async function handle(request, env) {
   if (method === "GET" && path === "/v1/tests") {
     if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
     const rows = await env.DB.prepare(`
-      SELECT t.id,t.title,t.description,t.duration_minutes,t.total_marks,t.negative_marking,t.pass_marks,t.max_attempts,t.shuffle_questions,t.auto_submit,t.available_from,t.available_until,
+      SELECT t.id,t.title,t.description,t.duration_minutes,t.total_marks,t.is_free AS test_is_free,t.negative_marking,t.pass_marks,t.max_attempts,t.shuffle_questions,t.auto_submit,t.available_from,t.available_until,
       c.id AS course_id,c.title AS course_title,
-      CASE WHEN (? IN ('admin','owner')) OR (c.is_free=1 OR e.status='active') THEN 1 ELSE 0 END AS unlocked
+      CASE WHEN (? IN ('admin','owner')) OR ((c.is_free=1 OR e.status='active') AND t.is_free=1) THEN 1 ELSE 0 END AS unlocked
       FROM tests t
       JOIN chapters ch ON ch.id=t.chapter_id AND ch.status='published'
       JOIN subjects s ON s.id=ch.subject_id AND s.status='published'
@@ -248,6 +248,7 @@ async function handle(request, env) {
     const enrollment = Number(test.course_is_free)===1 || adminOnly(session) ? true :
       !!(await env.DB.prepare("SELECT id FROM course_enrollments e JOIN chapters ch ON ch.id=? JOIN subjects s ON s.id=ch.subject_id WHERE e.course_id=s.course_id AND e.student_id=? AND e.status='active'").bind((await env.DB.prepare("SELECT chapter_id FROM tests WHERE id=?").bind(testId).first()).chapter_id,session.user_id).first());
     if (!enrollment) return json({ error: "COURSE_LOCKED" }, 403);
+    if (Number(test.test_is_free)===0 && !adminOnly(session)) return json({ error: "PAID_TEST_LOCKED" }, 403);
     const questions = await env.DB.prepare("SELECT id,question_text,options_json,marks,sort_order FROM test_questions WHERE test_id=? ORDER BY sort_order,id").bind(testId).all();
     return json({ test, questions: questions.results.map(q => ({...q, options: JSON.parse(q.options_json || "[]")})) });
   }

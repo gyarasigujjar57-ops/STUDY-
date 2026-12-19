@@ -449,7 +449,6 @@ async function handle(request, env) {
     if (test.available_until && now > test.available_until) return json({ error: "TEST_CLOSED" }, 403);
     const existing = await env.DB.prepare("SELECT id,started_at,answers_json,marked_for_review_json,current_question_index,attempt_mode FROM test_attempts WHERE test_id=? AND student_id=? AND status='started' ORDER BY started_at DESC LIMIT 1").bind(testId,session.user_id).first();
     if (existing) {
-      const durationSeconds=Math.max(0,Number(test.max_attempts)||0); // attempt is resumed with original server start time
       return json({ attemptId:existing.id,startedAt:existing.started_at,answers:JSON.parse(existing.answers_json||"{}"),markedForReview:JSON.parse(existing.marked_for_review_json||"[]"),currentQuestionIndex:Number(existing.current_question_index)||0,mode:existing.attempt_mode||"exam",resumed:true });
     }
     const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM test_attempts WHERE test_id=? AND student_id=?").bind(testId,session.user_id).first();
@@ -479,7 +478,7 @@ async function handle(request, env) {
     const known=new Map(rows.results.map(q=>[q.id,JSON.parse(q.options_json||"[]").length]));
     for(const [id,value] of Object.entries(answers)) if(!known.has(id)||!Number.isInteger(value)||value<0||value>=known.get(id)) return json({error:"INVALID_ANSWER",questionId:id},400);
     for(const id of review) if(!known.has(id)) return json({error:"UNKNOWN_QUESTION",questionId:id},400);
-    const index=Math.max(0,Math.min(999,Number(data.currentQuestionIndex)||0));
+    const index=Math.max(0,Math.min(Math.max(0,known.size-1),Number(data.currentQuestionIndex)||0));
     await env.DB.prepare("UPDATE test_attempts SET answers_json=?,marked_for_review_json=?,current_question_index=? WHERE id=? AND status='started'").bind(JSON.stringify(answers),JSON.stringify([...new Set(review)]),index,attemptId).run();
     return json({ok:true,savedAt:now});
   }

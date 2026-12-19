@@ -125,7 +125,7 @@ async function handle(request, env) {
   }
 
   if (method === "GET" && path === "/v1/courses") {
-    const result = await env.DB.prepare("SELECT id,title,description,updated_at FROM courses WHERE status='published' ORDER BY updated_at DESC").all();
+    const result = await env.DB.prepare("SELECT id,title,description,thumbnail_url,price_rupees,discount_percent,is_free,duration_days,updated_at FROM courses WHERE status='published' ORDER BY updated_at DESC").all();
     return json({ courses: result.results });
   }
 
@@ -238,6 +238,7 @@ async function handle(request, env) {
     const courseId = path.split("/").pop();
     const course = await env.DB.prepare("SELECT id,title,description,thumbnail_url,price_rupees,discount_percent,is_free,duration_days FROM courses WHERE id=? AND status='published'").bind(courseId).first();
     if (!course) return json({ error: "NOT_FOUND" }, 404);
+    if (Number(course.is_free) !== 1) return json({ course, locked: true, subjects: [] });
     const subjects = await env.DB.prepare("SELECT id,title,description,sort_order FROM subjects WHERE course_id=? AND status='published' ORDER BY sort_order,title").bind(courseId).all();
     const output = [];
     for (const subject of subjects.results) {

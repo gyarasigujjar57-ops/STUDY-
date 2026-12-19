@@ -98,7 +98,7 @@ async function handle(request, env) {
     const query = text(url.searchParams.get("q"), 100).replace(/[%_]/g, "");
     const page = Math.max(1, Math.min(100000, Number(url.searchParams.get("page")) || 1));
     const pageSize = Math.max(1, Math.min(100, Number(url.searchParams.get("pageSize")) || 25));
-    const where = "role='student' AND (?='' OR display_name LIKE ? ESCAPE '\\\\' OR email LIKE ? ESCAPE '\\\\')";
+    const where = "role='student' AND (?='' OR display_name LIKE ? OR email LIKE ?)";
     const pattern = "%" + query + "%";
     const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM users WHERE " + where).bind(query, pattern, pattern).first();
     const rows = await env.DB.prepare("SELECT id,email,display_name,active,created_at FROM users WHERE " + where + " ORDER BY created_at DESC LIMIT ? OFFSET ?")
@@ -106,7 +106,7 @@ async function handle(request, env) {
     return json({ students: rows.results, page, pageSize, total: count.total || 0 });
   }
 
-  const studentMatch = path.match(/^\\/v1\\/admin\\/students\\/([a-f0-9-]+)$/i);
+  const studentMatch = path.match(/^\/v1\/admin\/students\/([a-f0-9-]+)$/i);
   if (studentMatch && method === "PATCH") {
     const session = await authenticate(request, env);
     if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);

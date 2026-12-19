@@ -84,7 +84,7 @@ private val PremiumGold = Color(0xFFE8C36A)
 
 private enum class MainArea(val label: String, val icon: ImageVector) {
     HOME("Home", Icons.Rounded.Home),
-    LEARN("Learn", Icons.Rounded.School),
+    LEARN("Course", Icons.Rounded.School),
     TESTS("Tests", Icons.Rounded.Quiz),
     LIBRARY("Library", Icons.Rounded.LibraryBooks),
     PROFILE("Profile", Icons.Rounded.Person)
@@ -99,7 +99,7 @@ private data class LearningFeature(
 )
 
 private val learningFeatures = listOf(
-    LearningFeature("My Courses", "Your enrolled learning programmes", Icons.Rounded.School, PremiumBlue, MainArea.LEARN),
+    LearningFeature("My Course", "New courses and your joined courses", Icons.Rounded.School, PremiumBlue, MainArea.LEARN),
     LearningFeature("Video Classes", "Recorded lessons and class resources", Icons.Rounded.PlayCircle, Color(0xFF64CDB4), MainArea.LEARN),
     LearningFeature("My Batches", "Your batches and course groups", Icons.Rounded.Groups, PremiumGold, MainArea.LEARN),
     LearningFeature("Syllabus", "Subjects, chapters and topics", Icons.Rounded.MenuBook, Color(0xFFB39BFF), MainArea.LEARN),
@@ -159,7 +159,7 @@ fun PremiumStudentShell(session: AuthSession, onSignOut: () -> Unit) {
                             onFeatureClick = { feature -> if (feature.title == "Announcements" || feature.title == "Timetable") { openedFeature = feature } else { area = feature.area; openedFeature = null } },
                             onAreaClick = { area = it }
                         )
-                        MainArea.LEARN -> RemoteCoursesScreen(accessToken = session.accessToken)
+                        MainArea.LEARN -> CourseHubScreen(accessToken = session.accessToken)
                         MainArea.TESTS -> TestCenterScreen(accessToken = session.accessToken)
                         MainArea.LIBRARY -> DigitalLibraryScreen(accessToken = session.accessToken)
                         MainArea.PROFILE -> PremiumProfile(session = session, onSignOut = onSignOut)

@@ -217,7 +217,7 @@ async function handle(request, env) {
       CASE WHEN c.is_free=1 OR e.status='active' OR ? IN ('admin','owner') THEN 1 ELSE 0 END AS unlocked
       FROM courses c
       LEFT JOIN course_enrollments e ON e.course_id=c.id AND e.student_id=? AND e.status='active'
-      WHERE c.status='published' AND (c.is_free=1 OR e.status='active' OR ? IN ('admin','owner'))
+      WHERE c.status='published'
       ORDER BY c.updated_at DESC
     `).bind(session.role,session.user_id,session.role).all();
     return json({ courses: result.results });

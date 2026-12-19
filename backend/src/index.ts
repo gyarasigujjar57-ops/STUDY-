@@ -1,6 +1,7 @@
 export interface Env {
   DB: D1Database;
   BOOTSTRAP_SECRET: string;
+  PASSWORD_PEPPER: string;
   ADMIN_ORIGIN?: string;
 }
 
@@ -36,7 +37,7 @@ function json(data: unknown, status = 200, headers: HeadersInit = {}): Response 
 }
 function cors(request: Request, env: Env): Headers {
   const origin = request.headers.get("Origin");
-  const headers = new Headers({ "Vary": "Origin", "Access-Control-Allow-Methods": "GET,POST,PATCH,OPTIONS", "Access-Control-Allow-Headers": "Content-Type,Authorization" });
+  const headers = new Headers({ "Vary": "Origin", "Access-Control-Allow-Methods": "GET,POST,PATCH,OPTIONS", "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Bootstrap-Secret" });
   if (origin && env.ADMIN_ORIGIN && origin === env.ADMIN_ORIGIN) headers.set("Access-Control-Allow-Origin", origin);
   return headers;
 }
@@ -57,9 +58,13 @@ async function digest(value: string): Promise<string> {
   const hash = await crypto.subtle.digest("SHA-256", encoder.encode(value));
   return b64url(new Uint8Array(hash));
 }
-async function passwordHash(password: string, salt: string): Promise<string> {
-  const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: encoder.encode(salt), iterations: 600000, hash: "SHA-256" }, key, 256);
+async function passwordHash(password: string, salt: string, env: Env): Promise<string> {
+  // Cloudflare Workers Web Crypto currently caps PBKDF2 at 100,000 iterations.
+  // Keep this shared function identical for owner bootstrap and login verification.
+  if (!env.PASSWORD_PEPPER || env.PASSWORD_PEPPER.length < 40) throw new Error("PASSWORD_PEPPER_NOT_CONFIGURED");
+  const material = password + "\\\\u0000" + env.PASSWORD_PEPPER;
+  const key = await crypto.subtle.importKey("raw", encoder.encode(material), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: encoder.encode(salt), iterations: 100000, hash: "SHA-256" }, key, 256);
   return b64url(new Uint8Array(bits));
 }
 function safeEqual(a: string, b: string): boolean {
@@ -124,7 +129,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (existing) return json({ error: "BOOTSTRAP_CLOSED" }, 409);
     const email = text(data.email, 254).toLowerCase(); const name = text(data.displayName, 80); const password = rawText(data.password, 256);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || name.length < 2 || password.length < 12) return json({ error: "INVALID_INPUT", message: "Valid email, display name and password of at least 12 characters are required." }, 400);
-    const salt = randomToken(); const hash = await passwordHash(password, salt); const id = crypto.randomUUID();
+    const salt = randomToken(); const hash = await passwordHash(password, salt, env); const id = crypto.randomUUID();
     try {
       await env.DB.prepare("INSERT INTO users(id,email,display_name,password_hash,salt,role,active,created_at) VALUES(?,?,?,?,?,'owner',1,?)")
         .bind(id, email, name, hash, salt, Math.floor(Date.now() / 1000)).run();
@@ -139,7 +144,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const key = await digest(ip + ":" + email);
     if (!await rateLimit(env, key)) return json({ error: "TOO_MANY_ATTEMPTS" }, 429);
     const user = await env.DB.prepare("SELECT id,email,display_name,password_hash,salt,role,active FROM users WHERE email=?").bind(email).first<UserRow>();
-    const candidate = user ? await passwordHash(password, user.salt) : await passwordHash(password || "invalid-password", "constant-dummy-salt");
+    const candidate = user ? await passwordHash(password, user.salt, env) : await passwordHash(password || "invalid-password", "constant-dummy-salt", env);
     if (!user || !user.active || !safeEqual(candidate, user.password_hash)) return json({ error: "INVALID_CREDENTIALS" }, 401);
     await clearRateLimit(env, key);
     return createSession(env, user);
@@ -152,8 +157,10 @@ async function handle(request: Request, env: Env): Promise<Response> {
       .bind(await digest(token), now).first<{id:string;user_id:string;email:string;display_name:string;role:string;active:number}>();
     if (!session || !session.active) return json({ error: "INVALID_TOKEN" }, 401);
     const accessToken = randomToken(); const refreshToken = randomToken();
-    await env.DB.prepare("UPDATE sessions SET access_hash=?,refresh_hash=?,access_expires_at=?,refresh_expires_at=? WHERE id=?")
-      .bind(await digest(accessToken), await digest(refreshToken), now + ACCESS_TTL, now + REFRESH_TTL, session.id).run();
+    const oldRefreshHash = await digest(token);
+    const rotated = await env.DB.prepare("UPDATE sessions SET access_hash=?,refresh_hash=?,access_expires_at=?,refresh_expires_at=? WHERE id=? AND refresh_hash=? AND refresh_expires_at>?")
+      .bind(await digest(accessToken), await digest(refreshToken), now + ACCESS_TTL, now + REFRESH_TTL, session.id, oldRefreshHash, now).run();
+    if (rotated.meta.changes !== 1) return json({ error: "INVALID_TOKEN" }, 401);
     return json({ accessToken, refreshToken, expiresAt: now + ACCESS_TTL, user: { id: session.user_id, displayName: session.display_name, email: session.email, roles: [session.role] } });
   }
 

@@ -163,7 +163,10 @@ function editCourse(course){
 }
 function resetEditor(){editingId=null;$("editorTitle").textContent="Create a course";$("courseTitle").value="";$("courseDescription").value="";$("courseStatus").value="draft";$("courseThumbnail").value="";$("courseAccess").value="free";$("coursePrice").value="0";$("courseDiscount").value="0";$("courseDuration").value="0";setStatus("editorStatus","")}
 async function saveCourse(){
- const title=$("courseTitle").value.trim(),description=$("courseDescription").value.trim(),status=$("courseStatus").value;\n const isFree=$("courseAccess").value==="free",priceRupees=Number($("coursePrice").value)||0,thumbnailUrl=$("courseThumbnail").value.trim(),discountPercent=Number($("courseDiscount").value)||0,durationDays=Number($("courseDuration").value)||0;\n if(!isFree&&priceRupees<1){setStatus("editorStatus","Paid course ke liye price ₹1 ya usse zyada rakhein.","error");return;}\n if(thumbnailUrl&&!/^https:\\/\\//i.test(thumbnailUrl)){setStatus("editorStatus","Thumbnail URL HTTPS hona chahiye.","error");return;}
+ const title=$("courseTitle").value.trim(),description=$("courseDescription").value.trim(),status=$("courseStatus").value;
+ const isFree=$("courseAccess").value==="free",priceRupees=Number($("coursePrice").value)||0,thumbnailUrl=$("courseThumbnail").value.trim(),discountPercent=Number($("courseDiscount").value)||0,durationDays=Number($("courseDuration").value)||0;
+ if(!isFree&&priceRupees<1){setStatus("editorStatus","Paid course ke liye price ₹1 ya usse zyada rakhein.","error");return;}
+ if(thumbnailUrl&&!/^https:\/\//i.test(thumbnailUrl)){setStatus("editorStatus","Thumbnail URL HTTPS hona chahiye.","error");return;}
  if(title.length<2){setStatus("editorStatus","Course title must contain at least 2 characters.","error");return}
  $("saveCourseBtn").disabled=true;setStatus("editorStatus","Saving to Cloudflare...");
  try{
@@ -202,7 +205,8 @@ function syncContentFields(){
  $("contentUrlWrap").classList.toggle("hidden",!(k==="lessons"||k==="resources"));
  $("contentTypeWrap").classList.toggle("hidden",k!=="resources");
  $("durationWrap").classList.toggle("hidden",k!=="lessons"&&k!=="tests");
- $("marksWrap").classList.toggle("hidden",k!=="tests");\n ["testAccessWrap","testPriceWrap","negativeWrap","passWrap","attemptWrap","shuffleWrap","autoSubmitWrap","availableFromWrap","availableUntilWrap"].forEach(id=>$(id).classList.toggle("hidden",k!=="tests"));
+ $("marksWrap").classList.toggle("hidden",k!=="tests");
+ ["testAccessWrap","testPriceWrap","negativeWrap","passWrap","attemptWrap","shuffleWrap","autoSubmitWrap","availableFromWrap","availableUntilWrap"].forEach(id=>$(id).classList.toggle("hidden",k!=="tests"));
  $("contentUrlLabel").textContent=k==="lessons"?"Video HTTPS URL":"Resource HTTPS URL";
  $("contentParent").placeholder=k==="subjects"?"Course ID":k==="chapters"?"Subject ID":"Chapter ID";
 }

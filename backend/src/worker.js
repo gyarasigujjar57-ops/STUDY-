@@ -243,6 +243,39 @@ async function handle(request, env) {
     return json({ id, testId }, 201);
   }
 
+  const bulkQuestionRoute = path.match(/^\\/v1\\/admin\\/learning\\/tests\\/([a-f0-9-]+)\\/questions\\/bulk$/i);
+  if (bulkQuestionRoute && method === "POST") {
+    if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);
+    const testId = bulkQuestionRoute[1], data = await body(request);
+    const test = await env.DB.prepare("SELECT id FROM tests WHERE id=?").bind(testId).first();
+    if (!test) return json({ error: "TEST_NOT_FOUND" }, 404);
+    if (!Array.isArray(data.questions) || data.questions.length < 1 || data.questions.length > 500) return json({ error: "INVALID_QUESTION_BATCH", message: "Import 1 to 500 questions per batch." }, 400);
+    const rows = [];
+    for (let i = 0; i < data.questions.length; i++) {
+      const q = data.questions[i] || {}, questionText = text(q.questionText, 4000);
+      const options = Array.isArray(q.options) ? q.options.map(x => text(x, 500)) : [];
+      let correct = q.correctOption;
+      if (typeof correct === "string") {
+        const c = correct.trim().toUpperCase();
+        if (/^[A-D]$/.test(c)) correct = c.charCodeAt(0) - 65;
+        else if (/^[1-4]$/.test(c)) correct = Number(c) - 1;
+        else correct = options.findIndex(x => x.toLowerCase() === c.toLowerCase());
+      }
+      correct = Number(correct);
+      if (questionText.length < 3 || options.length !== 4 || options.some(x => !x) || !Number.isInteger(correct) || correct < 0 || correct > 3) {
+        return json({ error: "INVALID_QUESTION_ROW", row: i + 1, message: "Every row needs a question, exactly four options and a valid answer A-D or 1-4." }, 400);
+      }
+      rows.push({ questionText, options, correct, explanation: text(q.explanation, 3000), marks: Math.max(1, Math.min(1000, Number(q.marks) || 1)), sortOrder: i + 1 });
+    }
+    const now = Math.floor(Date.now()/1000);
+    for (const q of rows) {
+      await env.DB.prepare("INSERT INTO test_questions(id,test_id,question_text,options_json,correct_option,explanation,marks,sort_order) VALUES(?,?,?,?,?,?,?,?)")
+        .bind(crypto.randomUUID(),testId,q.questionText,JSON.stringify(q.options),q.correct,q.explanation,q.marks,q.sortOrder).run();
+    }
+    await env.DB.prepare("UPDATE tests SET updated_at=? WHERE id=?").bind(now,testId).run();
+    return json({ imported: rows.length, testId }, 201);
+  }
+
   const learningPublish = path.match(/^\/v1\/admin\/learning\/(subjects|chapters|lessons|resources|tests)\/([a-f0-9-]+)$/i);
   if (learningPublish && method === "PATCH") {
     if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);

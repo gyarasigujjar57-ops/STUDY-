@@ -16,6 +16,12 @@ class AuthHttpRepository(
         }
     }
 
+    suspend fun register(invitationToken: String, password: String): Result<AuthSession> = withContext(Dispatchers.IO) {
+        runCatching {
+            parseSession(post("/v1/auth/register", JSONObject().put("invitationToken", invitationToken.trim()).put("password", password)))
+        }
+    }
+
     override suspend fun refresh(refreshToken: String): Result<AuthSession> = withContext(Dispatchers.IO) {
         runCatching { parseSession(post("/v1/auth/refresh", JSONObject().put("refreshToken", refreshToken))) }
     }

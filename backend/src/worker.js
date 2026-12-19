@@ -95,7 +95,7 @@ async function handle(request, env) {
   if (path === "/v1/admin/students" && method === "GET") {
     const session = await authenticate(request, env);
     if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);
-    const query = text(url.searchParams.get("q"), 100).replace(/[\\%_]/g, "\\  if (method === "POST" && path === "/v1/admin/students/invitations") {");
+    const query = text(url.searchParams.get("q"), 100).replace(/[%_]/g, "");
     const page = Math.max(1, Math.min(100000, Number(url.searchParams.get("page")) || 1));
     const pageSize = Math.max(1, Math.min(100, Number(url.searchParams.get("pageSize")) || 25));
     const where = "role='student' AND (?='' OR display_name LIKE ? ESCAPE '\\\\' OR email LIKE ? ESCAPE '\\\\')";

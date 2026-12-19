@@ -212,8 +212,44 @@ async function handle(request, env) {
 
   if (method === "GET" && path === "/v1/courses") {
     if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
-    const result = await env.DB.prepare("SELECT id,title,description,thumbnail_url,price_rupees,discount_percent,is_free,duration_days,updated_at FROM courses WHERE status='published' ORDER BY updated_at DESC").all();
+    const result = await env.DB.prepare(`
+      SELECT c.id,c.title,c.description,c.thumbnail_url,c.price_rupees,c.discount_percent,c.is_free,c.duration_days,c.updated_at,
+      CASE WHEN c.is_free=1 OR e.status='active' OR ? IN ('admin','owner') THEN 1 ELSE 0 END AS unlocked
+      FROM courses c
+      LEFT JOIN course_enrollments e ON e.course_id=c.id AND e.student_id=? AND e.status='active'
+      WHERE c.status='published' AND (c.is_free=1 OR e.status='active' OR ? IN ('admin','owner'))
+      ORDER BY c.updated_at DESC
+    `).bind(session.role,session.user_id,session.role).all();
     return json({ courses: result.results });
+  }
+
+  const enrollmentRoute = path.match(/^\/v1\/admin\/courses\/([a-f0-9-]+)\/enrollments(?:\/([a-f0-9-]+))?$/i);
+  if (enrollmentRoute) {
+    if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);
+    const courseId=enrollmentRoute[1], studentId=enrollmentRoute[2] || "";
+    const course=await env.DB.prepare("SELECT id FROM courses WHERE id=?").bind(courseId).first();
+    if (!course) return json({error:"COURSE_NOT_FOUND"},404);
+    if (method==="GET" && !studentId) {
+      const rows=await env.DB.prepare("SELECT e.student_id,e.status,e.created_at,u.display_name,u.email FROM course_enrollments e JOIN users u ON u.id=e.student_id WHERE e.course_id=? ORDER BY e.created_at DESC").bind(courseId).all();
+      return json({enrollments:rows.results});
+    }
+    if (method==="POST" && !studentId) {
+      const data=await body(request), target=text(data.studentId,64);
+      const student=await env.DB.prepare("SELECT id FROM users WHERE id=? AND role='student' AND active=1").bind(target).first();
+      if (!student) return json({error:"ACTIVE_STUDENT_NOT_FOUND"},404);
+      const now=Math.floor(Date.now()/1000);
+      await env.DB.prepare("INSERT INTO course_enrollments(id,student_id,course_id,status,granted_by,created_at,updated_at) VALUES(?,?,?,'active',?,?,?) ON CONFLICT(student_id,course_id) DO UPDATE SET status='active',granted_by=excluded.granted_by,updated_at=excluded.updated_at")
+        .bind(crypto.randomUUID(),target,courseId,session.user_id,now,now).run();
+      await env.DB.prepare("INSERT INTO audit_events(id,actor_id,action,target_type,target_id,created_at) VALUES(?,?,'course.enroll','course_enrollment',?,?)").bind(crypto.randomUUID(),session.user_id,target+":"+courseId,now).run();
+      return json({ok:true,studentId:target,courseId,status:"active"},201);
+    }
+    if (method==="DELETE" && studentId) {
+      const now=Math.floor(Date.now()/1000);
+      const changed=await env.DB.prepare("UPDATE course_enrollments SET status='revoked',updated_at=? WHERE student_id=? AND course_id=? AND status='active'").bind(now,studentId,courseId).run();
+      if (!changed.meta || changed.meta.changes!==1) return json({error:"ENROLLMENT_NOT_FOUND"},404);
+      await env.DB.prepare("INSERT INTO audit_events(id,actor_id,action,target_type,target_id,created_at) VALUES(?,?,'course.unenroll','course_enrollment',?,?)").bind(crypto.randomUUID(),session.user_id,studentId+":"+courseId,now).run();
+      return json({ok:true,studentId,courseId,status:"revoked"});
+    }
   }
   if (method === "GET" && path === "/v1/me") {
     if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
@@ -377,7 +413,8 @@ async function handle(request, env) {
     const courseId = path.split("/").pop();
     const course = await env.DB.prepare("SELECT id,title,description,thumbnail_url,price_rupees,discount_percent,is_free,duration_days FROM courses WHERE id=? AND status='published'").bind(courseId).first();
     if (!course) return json({ error: "NOT_FOUND" }, 404);
-    if (Number(course.is_free) !== 1) return json({ course, locked: true, subjects: [] });
+    const enrollment = Number(course.is_free)===1 || adminOnly(session) ? {status:"active"} : await env.DB.prepare("SELECT status FROM course_enrollments WHERE student_id=? AND course_id=? AND status='active'").bind(session.user_id,courseId).first();
+    if (!enrollment) return json({ course, locked: true, subjects: [] });
     const subjects = await env.DB.prepare("SELECT id,title,description,sort_order FROM subjects WHERE course_id=? AND status='published' ORDER BY sort_order,title").bind(courseId).all();
     const output = [];
     for (const subject of subjects.results) {

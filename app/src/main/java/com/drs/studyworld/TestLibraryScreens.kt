@@ -52,6 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -73,7 +74,7 @@ private data class TestDetail(
     val totalMarks: Int, val negativeMarking: Double, val passMarks: Int,
     val maxAttempts: Int, val questions: List<TestQuestion>
 )
-private data class TestAttempt(val id: String, val startedAt: Long)
+private data class TestAttempt(val id: String, val startedAt: Long, val mode: String = "exam")
 private data class TestReview(
     val question: String, val options: List<String>, val selected: Int?,
     val correct: Int, val explanation: String
@@ -140,18 +141,42 @@ private fun parseTestDetail(json: JSONObject): TestDetail {
 
 @Composable
 fun TestCenterScreen(accessToken: String) {
+    val context = LocalContext.current
+    val prefs = remember(accessToken) { context.getSharedPreferences("drs_test_engine", android.content.Context.MODE_PRIVATE) }
+    val cacheKey = remember(accessToken) { "active_attempt_${accessToken.hashCode()}" }
     var tests by remember { mutableStateOf<List<TestSummary>>(emptyList()) }
     var selected by remember { mutableStateOf<TestDetail?>(null) }
     var attempt by remember { mutableStateOf<TestAttempt?>(null) }
     var answers by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var markedForReview by remember { mutableStateOf<Set<String>>(emptySet()) }
     var result by remember { mutableStateOf<TestResult?>(null) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var remaining by remember { mutableIntStateOf(0) }
     var questionIndex by remember { mutableIntStateOf(0) }
     var showHistory by remember { mutableStateOf(false) }
+    var syncLabel by remember { mutableStateOf("All changes saved") }
     val scope = rememberCoroutineScope()
     val latestAnswers by rememberUpdatedState(answers)
+    val latestReview by rememberUpdatedState(markedForReview)
+    val latestIndex by rememberUpdatedState(questionIndex)
+
+    fun saveLocal(current: TestDetail, active: TestAttempt, selectedAnswers: Map<String, Int>, review: Set<String>, index: Int) {
+        val testJson = JSONObject().put("id",current.id).put("title",current.title).put("description",current.description)
+            .put("duration_minutes",current.duration).put("total_marks",current.totalMarks)
+            .put("negative_marking",current.negativeMarking).put("pass_marks",current.passMarks).put("max_attempts",current.maxAttempts)
+        val questionArray = JSONArray()
+        current.questions.forEach { q ->
+            val opts = JSONArray(); q.options.forEach { opts.put(it) }
+            questionArray.put(JSONObject().put("id",q.id).put("question_text",q.text).put("options",opts).put("marks",q.marks))
+        }
+        val answerJson = JSONObject(); selectedAnswers.forEach { (id,value) -> answerJson.put(id,value) }
+        val reviewJson = JSONArray(); review.forEach { reviewJson.put(it) }
+        val cached = JSONObject().put("test",testJson).put("questions",questionArray)
+            .put("attemptId",active.id).put("startedAt",active.startedAt).put("mode",active.mode)
+            .put("answers",answerJson).put("markedForReview",reviewJson).put("currentQuestionIndex",index)
+        prefs.edit().putString(cacheKey,cached.toString()).apply()
+    }
 
     fun loadTests() {
         scope.launch {
@@ -172,7 +197,22 @@ fun TestCenterScreen(accessToken: String) {
         }
     }
 
-    LaunchedEffect(accessToken) { loadTests() }
+    LaunchedEffect(accessToken) {
+        val cached = prefs.getString(cacheKey,null)
+        if (!cached.isNullOrBlank()) runCatching {
+            val json=JSONObject(cached)
+            val detail=parseTestDetail(json)
+            val a=TestAttempt(json.getString("attemptId"),json.optLong("startedAt"),json.optString("mode","exam"))
+            val saved=json.optJSONObject("answers")?:JSONObject()
+            answers=buildMap { saved.keys().forEach { key -> put(key,saved.optInt(key)) } }
+            val review=json.optJSONArray("markedForReview")?:JSONArray()
+            markedForReview=buildSet { for(i in 0 until review.length()) add(review.optString(i)) }
+            questionIndex=json.optInt("currentQuestionIndex").coerceIn(0,(detail.questions.size-1).coerceAtLeast(0))
+            selected=detail; attempt=a
+            syncLabel="Offline copy loaded — checking server sync"
+        }
+        loadTests()
+    }
 
     if (showHistory) {
         TestHistoryScreen(accessToken = accessToken, onBack = { showHistory = false })
@@ -204,20 +244,21 @@ fun TestCenterScreen(accessToken: String) {
             r.optInt("incorrectCount"), r.optInt("unansweredCount"), r.optDouble("accuracy"),
             r.optBoolean("passed"), review)
         attempt = null
+        prefs.edit().remove(cacheKey).apply()
     }
 
-    LaunchedEffect(attempt?.id, selected?.duration) {
+    LaunchedEffect(attempt?.id, selected?.duration, attempt?.startedAt, attempt?.mode) {
         val active = attempt
         val current = selected
-        if (active != null && current != null && current.duration > 0) {
-            remaining = current.duration * 60
+        if (active != null && current != null && active.mode=="exam" && current.duration > 0) {
+            remaining = (current.duration * 60 - ((System.currentTimeMillis()/1000L-active.startedAt).toInt())).coerceAtLeast(0)
             while (remaining > 0 && attempt?.id == active.id) {
                 delay(1000)
-                remaining -= 1
+                remaining = (current.duration * 60 - ((System.currentTimeMillis()/1000L-active.startedAt).toInt())).coerceAtLeast(0)
             }
             if (remaining <= 0 && attempt?.id == active.id && result == null) {
                 runCatching { submitAttempt(current, active, latestAnswers) }
-                    .onFailure { error = it.message ?: "Auto submit failed." }
+                    .onFailure { error = eMessage(it,"Auto submit failed.") }
             }
         }
     }
@@ -225,6 +266,26 @@ fun TestCenterScreen(accessToken: String) {
     val active = selected
     val running = attempt
     val finalResult = result
+
+    LaunchedEffect(running?.id, answers, markedForReview, questionIndex) {
+        val current=active
+        val live=running
+        if(current!=null && live!=null) {
+            saveLocal(current,live,answers,markedForReview,questionIndex)
+            delay(450)
+            val payload=JSONObject()
+            val answerJson=JSONObject(); answers.forEach { (id,value)->answerJson.put(id,value) }
+            val reviewJson=JSONArray(); markedForReview.forEach { reviewJson.put(it) }
+            payload.put("answers",answerJson).put("markedForReview",reviewJson).put("currentQuestionIndex",questionIndex)
+            try {
+                apiJson("https://drs-study-world-api.gyarasigujjar57.workers.dev",
+                    "/v1/tests/${current.id}/attempts/${live.id}",accessToken,"PUT",payload)
+                syncLabel="Synced securely"
+            } catch (_: Exception) {
+                syncLabel="Saved on this device • server sync pending"
+            }
+        }
+    }
 
     Column(Modifier.fillMaxSize().background(ExamBg).padding(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         if (finalResult != null && active != null) {
@@ -251,15 +312,32 @@ fun TestCenterScreen(accessToken: String) {
                     }
                 }
             }
-            Button(onClick = { selected = null; result = null; answers = emptyMap(); loadTests() }, modifier = Modifier.fillMaxWidth()) { Text("Back to Test Center") }
+            Button(onClick = { selected = null; result = null; answers = emptyMap(); markedForReview=emptySet(); loadTests() }, modifier = Modifier.fillMaxWidth()) { Text("Back to Test Center") }
         } else if (active != null && running != null) {
-            Text("LIVE EXAM", color = ExamGold, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+            Text(if(running.mode=="practice") "PRACTICE MODE" else "LIVE EXAM", color = ExamGold, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
             Text(active.title, color = ExamText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            if (active.duration > 0) Text("Time left: ${remaining / 60}:${(remaining % 60).toString().padStart(2, '0')}", color = if (remaining < 60) Color(0xFFFF8C9D) else ExamGold, fontWeight = FontWeight.Bold)
+            if (running.mode=="exam" && active.duration > 0) Text("Time left: ${remaining / 60}:${(remaining % 60).toString().padStart(2, '0')}", color = if (remaining < 60) Color(0xFFFF8C9D) else ExamGold, fontWeight = FontWeight.Bold)
+            Text(syncLabel,color=ExamMuted,fontSize=10.sp)
             LinearProgressIndicator(progress = { (questionIndex + 1).toFloat() / active.questions.size.coerceAtLeast(1) }, modifier = Modifier.fillMaxWidth())
+            Text("QUESTION ${questionIndex + 1} / ${active.questions.size}", color = ExamMuted, fontSize = 11.sp)
+            Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                active.questions.indices.chunked(5).forEach { group ->
+                    Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                        group.forEach { idx ->
+                            val qid=active.questions[idx].id
+                            val answered=answers.containsKey(qid)
+                            val flagged=markedForReview.contains(qid)
+                            val bg=when { flagged -> Color(0xFF72552A); answered -> Color(0xFF15523F); else -> ExamPanel }
+                            Button(onClick={questionIndex=idx},modifier=Modifier.weight(1f),contentPadding=PaddingValues(0.dp)) {
+                                Text("${idx+1}",fontSize=11.sp)
+                            }
+                        }
+                        repeat(5-group.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
             val question = active.questions.getOrNull(questionIndex)
             if (question != null) {
-                Text("QUESTION ${questionIndex + 1} / ${active.questions.size}", color = ExamMuted, fontSize = 11.sp)
                 Card(Modifier.weight(1f).fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = ExamPanel)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                         Text(question.text, color = ExamText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
@@ -274,6 +352,9 @@ fun TestCenterScreen(accessToken: String) {
                             }
                         }
                     }
+                }
+                OutlinedButton(onClick={markedForReview=if(markedForReview.contains(question.id)) markedForReview-question.id else markedForReview+question.id},modifier=Modifier.fillMaxWidth()) {
+                    Text(if(markedForReview.contains(question.id)) "Remove Review Mark" else "Mark for Review")
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { questionIndex = (questionIndex - 1).coerceAtLeast(0) }, enabled = questionIndex > 0, modifier = Modifier.weight(1f)) { Text("Previous") }
@@ -303,20 +384,46 @@ fun TestCenterScreen(accessToken: String) {
                     Text("Total marks: ${active.totalMarks}", color = ExamMuted, fontSize = 12.sp)
                     Text("Negative marking: ${active.negativeMarking}", color = ExamMuted, fontSize = 12.sp)
                     Text("Maximum attempts: ${active.maxAttempts}", color = ExamMuted, fontSize = 12.sp)
+                    Text("Choose Exam Mode for the timer, or Practice Mode without a timer.",color=ExamMuted,fontSize=12.sp)
                 }
             }
             Spacer(Modifier.weight(1f))
-            Button(onClick = {
-                scope.launch {
-                    loading = true; error = ""
-                    try {
-                        val json = apiJson("https://drs-study-world-api.gyarasigujjar57.workers.dev", "/v1/tests/${active.id}/attempts", accessToken, "POST", JSONObject())
-                        attempt = TestAttempt(json.getString("attemptId"), json.optLong("startedAt"))
-                        questionIndex = 0; answers = emptyMap(); result = null
-                    } catch (e: Exception) { error = e.message ?: "Test start nahi hua." }
-                    finally { loading = false }
-                }
-            }, enabled = !loading && active.questions.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text(if (loading) "Starting..." else "Start Test") }
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    scope.launch {
+                        loading = true; error = ""
+                        try {
+                            val payload=JSONObject().put("mode","exam")
+                            val json = apiJson("https://drs-study-world-api.gyarasigujjar57.workers.dev", "/v1/tests/${active.id}/attempts", accessToken, "POST", payload)
+                            attempt = TestAttempt(json.getString("attemptId"), json.optLong("startedAt"),json.optString("mode","exam"))
+                            val saved=json.optJSONObject("answers")?:JSONObject()
+                            answers=buildMap { saved.keys().forEach { key->put(key,saved.optInt(key)) } }
+                            val review=json.optJSONArray("markedForReview")?:JSONArray()
+                            markedForReview=buildSet { for(i in 0 until review.length()) add(review.optString(i)) }
+                            questionIndex=json.optInt("currentQuestionIndex").coerceIn(0,(active.questions.size-1).coerceAtLeast(0))
+                            result = null
+                        } catch (e: Exception) { error = e.message ?: "Test start nahi hua." }
+                        finally { loading = false }
+                    }
+                }, enabled = !loading && active.questions.isNotEmpty(), modifier = Modifier.weight(1f)) { Text("Start Exam") }
+                OutlinedButton(onClick = {
+                    scope.launch {
+                        loading = true; error = ""
+                        try {
+                            val payload=JSONObject().put("mode","practice")
+                            val json = apiJson("https://drs-study-world-api.gyarasigujjar57.workers.dev", "/v1/tests/${active.id}/attempts", accessToken, "POST", payload)
+                            attempt = TestAttempt(json.getString("attemptId"), json.optLong("startedAt"),json.optString("mode","practice"))
+                            val saved=json.optJSONObject("answers")?:JSONObject()
+                            answers=buildMap { saved.keys().forEach { key->put(key,saved.optInt(key)) } }
+                            val review=json.optJSONArray("markedForReview")?:JSONArray()
+                            markedForReview=buildSet { for(i in 0 until review.length()) add(review.optString(i)) }
+                            questionIndex=json.optInt("currentQuestionIndex").coerceIn(0,(active.questions.size-1).coerceAtLeast(0))
+                            result = null
+                        } catch (e: Exception) { error = e.message ?: "Practice start nahi hua." }
+                        finally { loading = false }
+                    }
+                }, enabled = !loading && active.questions.isNotEmpty(), modifier = Modifier.weight(1f)) { Text("Practice Mode") }
+            }
             OutlinedButton(onClick = { selected = null }, modifier = Modifier.fillMaxWidth()) { Text("Back to Tests") }
         } else {
             Text("TEST CENTER", color = ExamGold, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
@@ -355,6 +462,8 @@ fun TestCenterScreen(accessToken: String) {
         if (error.isNotBlank()) Text(error, color = Color(0xFFFF9B9B), fontSize = 12.sp)
     }
 }
+
+private fun eMessage(error: Throwable, fallback: String): String = error.message ?: fallback
 
 private data class LibraryBook(
     val id: String, val title: String, val author: String, val description: String,

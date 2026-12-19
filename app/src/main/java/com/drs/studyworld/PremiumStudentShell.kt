@@ -110,7 +110,8 @@ private val learningFeatures = listOf(
     LearningFeature("Notes & PDFs", "Class notes and study material", Icons.Rounded.LibraryBooks, Color(0xFF64CDB4), MainArea.LIBRARY),
     LearningFeature("Saved Material", "Your bookmarks and saved items", Icons.Rounded.Bookmark, Color(0xFFB39BFF), MainArea.LIBRARY),
     LearningFeature("Timetable", "Your study schedule", Icons.Rounded.CalendarMonth, PremiumGold, MainArea.HOME),
-    LearningFeature("Revision", "Revision tools and practice", Icons.Rounded.Timelapse, PremiumBlue, MainArea.HOME)
+    LearningFeature("Revision", "Revision tools and practice", Icons.Rounded.Timelapse, PremiumBlue, MainArea.HOME),
+    LearningFeature("Announcements", "Important updates from your institute", Icons.Rounded.Notifications, PremiumGold, MainArea.HOME)
 )
 
 @Composable
@@ -148,7 +149,7 @@ fun PremiumStudentShell(session: AuthSession, onSignOut: () -> Unit) {
                 label = "premium-feature-navigation"
             ) { feature ->
                 if (feature != null) {
-                    FeatureOverview(feature = feature, onBack = { openedFeature = null })
+                    if (feature.title == "Announcements") AnnouncementsScreen(accessToken = session.accessToken) else FeatureOverview(feature = feature, onBack = { openedFeature = null })
                 } else {
                     when (area) {
                         MainArea.HOME -> PremiumHome(

@@ -23,9 +23,13 @@ function b64url(bytes) {
 }
 function randomToken() { return b64url(crypto.getRandomValues(new Uint8Array(32))); }
 async function digest(value) { return b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(value)))); }
-async function passwordHash(password, salt) {
-  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: enc.encode(salt), iterations: 600000, hash: "SHA-256" }, key, 256);
+async function passwordHash(password, salt, env) {
+  // Cloudflare Workers Web Crypto currently caps PBKDF2 at 100,000 iterations.
+  // A separately stored Worker secret (pepper) adds protection against a D1-only leak.
+  if (!env.PASSWORD_PEPPER || env.PASSWORD_PEPPER.length < 40) throw new Error("PASSWORD_PEPPER_NOT_CONFIGURED");
+  const material = password + "\\u0000" + env.PASSWORD_PEPPER;
+  const key = await crypto.subtle.importKey("raw", enc.encode(material), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: enc.encode(salt), iterations: 100000, hash: "SHA-256" }, key, 256);
   return b64url(new Uint8Array(bits));
 }
 function equal(a, b) {
@@ -80,7 +84,7 @@ async function handle(request, env) {
     if (existing) return json({ error: "BOOTSTRAP_CLOSED" }, 409);
     const email = text(data.email, 254).toLowerCase(), name = text(data.displayName, 80), password = rawText(data.password, 256);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || name.length < 2 || password.length < 12) return json({ error: "INVALID_INPUT", message: "Valid email, display name and password of at least 12 characters are required." }, 400);
-    const salt = randomToken(), hash = await passwordHash(password, salt), id = crypto.randomUUID();
+    const salt = randomToken(), hash = await passwordHash(password, salt, env), id = crypto.randomUUID();
     try {
       await env.DB.prepare("INSERT INTO users(id,email,display_name,password_hash,salt,role,active,created_at) VALUES(?,?,?,?,?,'owner',1,?)")
         .bind(id, email, name, hash, salt, Math.floor(Date.now() / 1000)).run();
@@ -93,7 +97,7 @@ async function handle(request, env) {
     const ip = request.headers.get("CF-Connecting-IP") || "unknown", key = await digest(ip + ":" + email);
     if (!await rateLimit(env, key)) return json({ error: "TOO_MANY_ATTEMPTS" }, 429);
     const user = await env.DB.prepare("SELECT id,email,display_name,password_hash,salt,role,active FROM users WHERE email=?").bind(email).first();
-    const candidate = user ? await passwordHash(password, user.salt) : await passwordHash(password || "invalid-password", "constant-dummy-salt");
+    const candidate = user ? await passwordHash(password, user.salt, env) : await passwordHash(password || "invalid-password", "constant-dummy-salt", env);
     if (!user || !user.active || !equal(candidate, user.password_hash)) return json({ error: "INVALID_CREDENTIALS" }, 401);
     await env.DB.prepare("DELETE FROM login_attempts WHERE attempt_key=?").bind(key).run();
     return createSession(env, user);
@@ -107,8 +111,10 @@ async function handle(request, env) {
       .bind(await digest(token), now).first();
     if (!session || !session.active) return json({ error: "INVALID_TOKEN" }, 401);
     const accessToken = randomToken(), refreshToken = randomToken();
-    await env.DB.prepare("UPDATE sessions SET access_hash=?,refresh_hash=?,access_expires_at=?,refresh_expires_at=? WHERE id=?")
-      .bind(await digest(accessToken), await digest(refreshToken), now + ACCESS_TTL, now + REFRESH_TTL, session.id).run();
+    const oldRefreshHash = await digest(token);
+    const rotated = await env.DB.prepare("UPDATE sessions SET access_hash=?,refresh_hash=?,access_expires_at=?,refresh_expires_at=? WHERE id=? AND refresh_hash=? AND refresh_expires_at>?")
+      .bind(await digest(accessToken), await digest(refreshToken), now + ACCESS_TTL, now + REFRESH_TTL, session.id, oldRefreshHash, now).run();
+    if (!rotated.meta || rotated.meta.changes !== 1) return json({ error: "INVALID_TOKEN" }, 401);
     return json({ accessToken, refreshToken, expiresAt: now + ACCESS_TTL, user: { id: session.user_id, displayName: session.display_name, email: session.email, roles: [session.role] } });
   }
 

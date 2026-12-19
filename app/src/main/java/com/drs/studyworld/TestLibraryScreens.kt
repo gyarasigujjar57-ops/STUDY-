@@ -420,8 +420,13 @@ fun TestCenterScreen(accessToken: String) {
             }
             OutlinedButton(onClick = { selected = null }, modifier = Modifier.fillMaxWidth()) { Text("Back to Tests") }
         } else {
-            Text("DRS • EXAM ARENA", color = ExamBlue, fontSize = 10.sp, letterSpacing = 2.4.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Test Center", color = ExamText, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("DRS • EXAM ARENA", color = ExamBlue, fontSize = 10.sp, letterSpacing = 2.4.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Test Center", color = ExamText, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                }
+                OutlinedButton(onClick = { loadTests() }, enabled = !loading) { Text("↻ Refresh") }
+            }
             Text("Choose a test, track your time and review your performance.", color = ExamMuted, fontSize = 12.sp)
             Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF142A48))) {
                 Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

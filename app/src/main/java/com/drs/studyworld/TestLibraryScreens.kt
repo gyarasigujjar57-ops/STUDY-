@@ -308,7 +308,7 @@ fun TestCenterScreen(accessToken: String) {
             }
             Button(onClick = { selected = null; result = null; answers = emptyMap(); markedForReview=emptySet(); loadTests() }, modifier = Modifier.fillMaxWidth()) { Text("Back to Test Center") }
         } else if (active != null && running != null) {
-            Text(if(running.mode=="practice") "PRACTICE MODE" else "LIVE EXAM", color = ExamGold, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+            Text(if(running.mode=="practice") "PRACTICE SESSION" else "EXAM IN PROGRESS", color = ExamBlue, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.ExtraBold)
             Text(active.title, color = ExamText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             if (running.mode=="exam" && active.duration > 0) Text("Time left: ${remaining / 60}:${(remaining % 60).toString().padStart(2, '0')}", color = if (remaining < 60) Color(0xFFFF8C9D) else ExamGold, fontWeight = FontWeight.Bold)
             Text(syncLabel,color=ExamMuted,fontSize=10.sp)
@@ -420,9 +420,19 @@ fun TestCenterScreen(accessToken: String) {
             }
             OutlinedButton(onClick = { selected = null }, modifier = Modifier.fillMaxWidth()) { Text("Back to Tests") }
         } else {
-            Text("MOCK TEST CENTER", color = ExamGold, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
-            Text("Practice. Improve. Achieve.", color = ExamText, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Free mock tests published by Admin are open to every student account.", color = ExamMuted, fontSize = 12.sp)
+            Text("DRS • EXAM ARENA", color = ExamBlue, fontSize = 10.sp, letterSpacing = 2.4.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Test Center", color = ExamText, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Choose a test, track your time and review your performance.", color = ExamMuted, fontSize = 12.sp)
+            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF142A48))) {
+                Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("READY WHEN YOU ARE", color = ExamBlue, fontSize = 9.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
+                        Text("Build consistency. Beat your best.", color = ExamText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("Exam mode with timer • Practice mode without timer", color = ExamMuted, fontSize = 10.sp)
+                    }
+                    Text("✦", color = ExamGold, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                }
+            }
             if (loading) CircularProgressIndicator(color = ExamBlue)
             if (tests.isEmpty() && !loading) Text("No published tests available right now.", color = ExamMuted, fontSize = 13.sp)
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -439,6 +439,45 @@ async function saveBook(){
 $("saveBookBtn").addEventListener("click",saveBook);
 $("clearBookBtn").addEventListener("click",()=>{["bookTitle","bookAuthor","bookDescription","bookResourceUrl","bookCoverUrl","bookCourseId"].forEach(id=>$(id).value="");$("bookCategory").value="General";$("bookAccess").value="free";$("bookSortOrder").value="0";setStatus("bookStatus","")});
 $("refreshBooksBtn").addEventListener("click",loadBooks);
+let managedQuestions=[];
+async function loadManagedQuestions(){
+ const testId=$("manageQuestionTestId").value.trim();if(!testId){setStatus("managedQuestionStatus","Test ID required hai.","error");return}
+ setStatus("managedQuestionStatus","Questions load ho rahe hain...");
+ try{const data=await api("/v1/admin/learning/tests/"+encodeURIComponent(testId)+"/questions");managedQuestions=data.questions||[];renderManagedQuestions();setStatus("managedQuestionStatus",managedQuestions.length+" question(s) loaded.","ok")}catch(e){setStatus("managedQuestionStatus",e.message,"error")}
+}
+function renderManagedQuestions(){
+ const body=$("managedQuestionRows");body.replaceChildren();const term=($("questionSearch").value||"").trim().toLowerCase();
+ const list=managedQuestions.filter(q=>(q.question_text||"").toLowerCase().includes(term));
+ if(!list.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.className="empty";td.textContent="No matching questions.";tr.append(td);body.append(tr);return}
+ list.forEach((q,index)=>{const tr=document.createElement("tr"),td=document.createElement("td");td.textContent=(index+1)+". "+q.question_text;tr.append(td);
+ const opts=document.createElement("td");opts.textContent=JSON.parse(q.options_json||"[]").map((x,i)=>String.fromCharCode(65+i)+": "+x).join(" | ");tr.append(opts);
+ const ans=document.createElement("td");ans.textContent=String.fromCharCode(65+Number(q.correct_option));tr.append(ans);
+ const marks=document.createElement("td");marks.textContent=String(q.marks);tr.append(marks);
+ const actions=document.createElement("td"),edit=document.createElement("button");edit.className="btn secondary";edit.textContent="Edit";edit.addEventListener("click",()=>selectManagedQuestion(q));actions.append(edit);tr.append(actions);body.append(tr)});
+}
+function selectManagedQuestion(q){
+ const options=JSON.parse(q.options_json||"[]");$("editQuestionId").value=q.id;$("questionEditorHeading").textContent="Edit selected MCQ";$("editQuestionText").value=q.question_text||"";
+ ["A","B","C","D"].forEach((letter,i)=>$("editOption"+letter).value=options[i]||"");$("editCorrectOption").value=String(q.correct_option||0);
+ $("editQuestionMarks").value=q.marks||1;$("editQuestionExplanation").value=q.explanation||"";$("saveManagedQuestionBtn").disabled=false;$("deleteManagedQuestionBtn").disabled=false;
+}
+$("loadManagedQuestionsBtn").addEventListener("click",loadManagedQuestions);$("questionSearch").addEventListener("input",renderManagedQuestions);
+$("saveManagedQuestionBtn").addEventListener("click",async()=>{
+ const testId=$("manageQuestionTestId").value.trim(),id=$("editQuestionId").value,options=["A","B","C","D"].map(x=>$("editOption"+x).value.trim()).filter(Boolean);
+ const payload={questionText:$("editQuestionText").value.trim(),options,correctOption:Number($("editCorrectOption").value),marks:Number($("editQuestionMarks").value)||1,explanation:$("editQuestionExplanation").value.trim()};
+ try{await api("/v1/admin/learning/tests/"+encodeURIComponent(testId)+"/questions/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify(payload)});setStatus("managedQuestionStatus","Question updated.","ok");await loadManagedQuestions()}catch(e){setStatus("managedQuestionStatus",e.message,"error")}
+});
+$("deleteManagedQuestionBtn").addEventListener("click",async()=>{
+ const testId=$("manageQuestionTestId").value.trim(),id=$("editQuestionId").value;if(!id||!confirm("Is question ko permanently delete karna hai?"))return;
+ try{await api("/v1/admin/learning/tests/"+encodeURIComponent(testId)+"/questions/"+encodeURIComponent(id),{method:"DELETE"});$("editQuestionId").value="";$("saveManagedQuestionBtn").disabled=true;$("deleteManagedQuestionBtn").disabled=true;$("questionEditorHeading").textContent="Select a question to edit";setStatus("managedQuestionStatus","Question deleted.","ok");await loadManagedQuestions()}catch(e){setStatus("managedQuestionStatus",e.message,"error")}
+});
+async function loadTestResults(){
+ const params=new URLSearchParams();if($("resultTestId").value.trim())params.set("testId",$("resultTestId").value.trim());if($("resultStudentId").value.trim())params.set("studentId",$("resultStudentId").value.trim());params.set("pageSize","100");setStatus("testResultsStatus","Results load ho rahe hain...");
+ try{const data=await api("/v1/admin/test-attempts?"+params.toString()),body=$("testResultRows");body.replaceChildren();const rows=data.attempts||[];$("testResultsCount").textContent=(data.total||0)+" attempt(s)";
+ if(!rows.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=8;td.className="empty";td.textContent="No test attempts found.";tr.append(td);body.append(tr)}
+ rows.forEach(a=>{const tr=document.createElement("tr");[a.student_name+" ("+a.student_email+")",a.test_title,a.status,a.score==null?"—":a.score+" / "+a.total_marks,a.correct_count??"—",a.incorrect_count??"—",a.unanswered_count??"—",a.submitted_at?new Date(a.submitted_at*1000).toLocaleString():"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v??"—");tr.append(td)});body.append(tr)});setStatus("testResultsStatus","Results updated.","ok")
+ }catch(e){setStatus("testResultsStatus",e.message,"error")}
+}
+$("loadTestResultsBtn").addEventListener("click",loadTestResults);$("refreshTestResultsBtn").addEventListener("click",loadTestResults);
 let parsedBulkQuestions=[];
 function parseBulkQuestions(){
  const raw=$("bulkQuestions").value.trim();

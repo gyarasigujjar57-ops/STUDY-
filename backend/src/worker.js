@@ -238,7 +238,7 @@ async function handle(request, env) {
     if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
     const testId = studentTest[1];
     const test = await env.DB.prepare(`
-      SELECT t.id,t.title,t.description,t.duration_minutes,t.total_marks,t.negative_marking,t.pass_marks,t.max_attempts,t.shuffle_questions,t.auto_submit,t.available_from,t.available_until,
+      SELECT t.id,t.title,t.description,t.duration_minutes,t.total_marks,t.is_free AS test_is_free,t.negative_marking,t.pass_marks,t.max_attempts,t.shuffle_questions,t.auto_submit,t.available_from,t.available_until,
       c.is_free AS course_is_free
       FROM tests t JOIN chapters ch ON ch.id=t.chapter_id
       JOIN subjects s ON s.id=ch.subject_id JOIN courses c ON c.id=s.course_id

@@ -92,6 +92,13 @@ button,input,textarea,select{font:inherit}.shell{max-width:1200px;margin:auto;pa
    <div class="field wide"><label>Explanation (optional)</label><textarea class="input" id="questionExplanation" maxlength="3000"></textarea></div>
   </div>
   <button class="btn" id="addQuestionBtn">Add question</button><div class="status" id="questionStatus"></div>
+  <div style="border-top:1px solid var(--line);margin-top:18px;padding-top:16px">
+   <div class="eyebrow">BULK QUESTION IMPORT</div><h3 class="section-title">Paste 1–500 MCQs together</h3>
+   <p class="muted">Har question ka block blank line se alag rakhein. Question, A, B, C, D aur Answer dena zaroori hai. Answer A/B/C/D ya 1/2/3/4 ho sakta hai.</p>
+   <div class="field wide"><label>Bulk question text</label><textarea class="input" id="bulkQuestions" style="min-height:260px" placeholder="Question: Bharat ki rajdhani kya hai?&#10;A: Jaipur&#10;B: New Delhi&#10;C: Mumbai&#10;D: Bhopal&#10;Answer: B&#10;Explanation: New Delhi Bharat ki rajdhani hai.&#10;&#10;Question: ...&#10;A: ...&#10;B: ...&#10;C: ...&#10;D: ...&#10;Answer: A"></textarea></div>
+   <div class="row"><button class="btn" id="previewBulkBtn">Check questions</button><button class="btn" id="importBulkBtn" disabled>Import all questions</button></div>
+   <div class="status" id="bulkStatus"></div>
+  </div>
  </div>
  <div class="field"><label>Publish an existing item</label><div class="row"><select class="input" id="publishKind" style="max-width:180px"><option value="subjects">Subject</option><option value="chapters">Chapter</option><option value="lessons">Lesson</option><option value="resources">Resource</option><option value="tests">Test</option></select><input class="input" id="publishId" placeholder="Item ID"><select class="input" id="publishStatus" style="max-width:160px"><option value="published">Published</option><option value="draft">Draft</option><option value="archived">Archived</option></select><button class="btn secondary" id="publishBtn">Update status</button></div></div>
 </div>
@@ -242,6 +249,38 @@ async function addQuestion(){
  try{const result=await api("/v1/admin/learning/tests/"+testId+"/questions",{method:"POST",body:JSON.stringify({questionText,options,correctOption,marks,explanation:$("questionExplanation").value.trim()})});setStatus("questionStatus","Question saved. ID: "+result.id,"ok");["questionText","optionA","optionB","optionC","optionD","questionExplanation"].forEach(id=>$(id).value="");}
  catch(e){setStatus("questionStatus",e.message,"error")}finally{$("addQuestionBtn").disabled=false}
 }
+let parsedBulkQuestions=[];
+function parseBulkQuestions(){
+ const raw=$("bulkQuestions").value.trim();
+ if(!raw)throw new Error("Pehle questions paste karein.");
+ const blocks=raw.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean),questions=[];
+ for(let i=0;i<blocks.length;i++){
+  const fields={};
+  for(const line of blocks[i].split(/\r?\n/)){
+   const m=line.match(/^\s*(question|q|a|b|c|d|answer|ans|explanation|exp)\s*[:.)-]\s*(.*?)\s*$/i);
+   if(m)fields[m[1].toLowerCase()]=m[2].trim();
+  }
+  const q=fields.question||fields.q,options=[fields.a,fields.b,fields.c,fields.d],answer=(fields.answer||fields.ans||"").trim().toUpperCase();
+  if(!q||options.some(x=>!x)||!answer)throw new Error("Block "+(i+1)+" incomplete: Question, A-D aur Answer chahiye.");
+  let correctOption=/^[A-D]$/.test(answer)?answer.charCodeAt(0)-65:/^[1-4]$/.test(answer)?Number(answer)-1:options.findIndex(x=>x.toLowerCase()===answer.toLowerCase());
+  if(correctOption<0||correctOption>3)throw new Error("Block "+(i+1)+" ka answer A/B/C/D ya 1/2/3/4 hona chahiye.");
+  questions.push({questionText:q,options,correctOption,explanation:fields.explanation||fields.exp||"",marks:1});
+ }
+ if(questions.length>500)throw new Error("Ek baar mein maximum 500 questions import kar sakte hain.");
+ parsedBulkQuestions=questions;return questions;
+}
+$("previewBulkBtn").addEventListener("click",()=>{
+ try{const qs=parseBulkQuestions();$("importBulkBtn").disabled=false;setStatus("bulkStatus",qs.length+" questions valid hain. Ab Import all questions dabayein.","ok")}
+ catch(e){parsedBulkQuestions=[];$("importBulkBtn").disabled=true;setStatus("bulkStatus",e.message,"error")}
+});
+$("importBulkBtn").addEventListener("click",async()=>{
+ const testId=$("questionTestId").value.trim();
+ if(!testId){setStatus("bulkStatus","Pehle Test ID set karein.","error");return}
+ if(!parsedBulkQuestions.length){setStatus("bulkStatus","Pehle Check questions dabayein.","error");return}
+ $("importBulkBtn").disabled=true;setStatus("bulkStatus","Importing "+parsedBulkQuestions.length+" questions...");
+ try{const r=await api("/v1/admin/learning/tests/"+testId+"/questions/bulk",{method:"POST",body:JSON.stringify({questions:parsedBulkQuestions})});setStatus("bulkStatus",r.imported+" questions successfully imported.","ok");$("bulkQuestions").value="";parsedBulkQuestions=[]}
+ catch(e){setStatus("bulkStatus",e.message,"error");$("importBulkBtn").disabled=false}
+});
 $("addQuestionBtn").addEventListener("click",addQuestion);
 $("publishBtn").addEventListener("click",publishContent);syncContentFields();
 $("logoutBtn").addEventListener("click", async function(){ if(refreshToken){ await fetch(apiBase+"/v1/auth/logout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({refreshToken:refreshToken})}).catch(function(){}); } accessToken=""; refreshToken=""; currentUser=null; courses=[]; $("appView").classList.add("hidden"); $("loginView").classList.remove("hidden"); setConnected(false); setStatus("loginStatus","Signed out."); });

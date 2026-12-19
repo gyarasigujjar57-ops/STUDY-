@@ -271,7 +271,50 @@ async function handle(request, env) {
     return json({ok:true});
   }
 
-  // Student test history and admin-wide result review.
+  
+  // Timetable: admin manages weekly schedule; students see general and enrolled-course entries.
+  if (path === "/v1/admin/timetable" && method === "GET") {
+    if (!adminOnly(session)) return json({error:"FORBIDDEN"}, session ? 403 : 401);
+    const rows = await env.DB.prepare("SELECT t.*,c.title AS course_title FROM timetable_entries t LEFT JOIN courses c ON c.id=t.course_id ORDER BY t.day_of_week,t.start_time LIMIT 500").all();
+    return json({entries:rows.results});
+  }
+  if (path === "/v1/admin/timetable" && method === "POST") {
+    if (!adminOnly(session)) return json({error:"FORBIDDEN"}, session ? 403 : 401);
+    const data=await body(request), title=text(data.title,120), description=text(data.description,1000);
+    const day=Number(data.dayOfWeek), start=text(data.startTime,5), end=text(data.endTime,5), courseId=text(data.courseId,64);
+    const timePattern=/^(?:[01]\\d|2[0-3]):[0-5]\\d$/;
+    if(title.length<3 || !Number.isInteger(day) || day<1 || day>7 || !timePattern.test(start) || !timePattern.test(end) || start>=end) return json({error:"INVALID_TIMETABLE_ENTRY"},400);
+    if(courseId && !await env.DB.prepare("SELECT id FROM courses WHERE id=?").bind(courseId).first()) return json({error:"COURSE_NOT_FOUND"},404);
+    const id=crypto.randomUUID(), now=Math.floor(Date.now()/1000);
+    await env.DB.prepare("INSERT INTO timetable_entries(id,title,description,day_of_week,start_time,end_time,course_id,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)")
+      .bind(id,title,description,day,start,end,courseId||null,session.user_id,now,now).run();
+    await env.DB.prepare("INSERT INTO audit_events(id,actor_id,action,target_type,target_id,created_at) VALUES(?,?,?,?,?,?)")
+      .bind(crypto.randomUUID(),session.user_id,"timetable.create","timetable_entry",id,now).run();
+    return json({ok:true,id},201);
+  }
+  const timetableDelete=path.match(/^\\/v1\\/admin\\/timetable\\/([a-f0-9-]+)$/i);
+  if (timetableDelete && method==="DELETE") {
+    if (!adminOnly(session)) return json({error:"FORBIDDEN"}, session ? 403 : 401);
+    const result=await env.DB.prepare("DELETE FROM timetable_entries WHERE id=?").bind(timetableDelete[1]).run();
+    if (!result.meta || result.meta.changes!==1) return json({error:"NOT_FOUND"},404);
+    await env.DB.prepare("INSERT INTO audit_events(id,actor_id,action,target_type,target_id,created_at) VALUES(?,?,?,?,?,?)")
+      .bind(crypto.randomUUID(),session.user_id,"timetable.delete","timetable_entry",timetableDelete[1],Math.floor(Date.now()/1000)).run();
+    return json({ok:true});
+  }
+  if (path === "/v1/timetable" && method === "GET") {
+    if (!session) return json({error:"UNAUTHENTICATED"},401);
+    const rows=await env.DB.prepare(`
+      SELECT t.id,t.title,t.description,t.day_of_week,t.start_time,t.end_time,t.course_id,c.title AS course_title
+      FROM timetable_entries t LEFT JOIN courses c ON c.id=t.course_id
+      WHERE t.course_id IS NULL OR EXISTS (
+        SELECT 1 FROM course_enrollments e WHERE e.student_id=? AND e.course_id=t.course_id AND e.status='active'
+      )
+      ORDER BY t.day_of_week,t.start_time LIMIT 300
+    `).bind(session.user_id).all();
+    return json({entries:rows.results});
+  }
+
+// Student test history and admin-wide result review.
   if (method === "GET" && path === "/v1/test-attempts") {
     if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
     const rows = await env.DB.prepare(`

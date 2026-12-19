@@ -148,6 +148,7 @@ fun TestCenterScreen(accessToken: String) {
     var error by remember { mutableStateOf("") }
     var remaining by remember { mutableIntStateOf(0) }
     var questionIndex by remember { mutableIntStateOf(0) }
+    var showHistory by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val latestAnswers by rememberUpdatedState(answers)
 
@@ -171,6 +172,11 @@ fun TestCenterScreen(accessToken: String) {
     }
 
     LaunchedEffect(accessToken) { loadTests() }
+
+    if (showHistory) {
+        TestHistoryScreen(accessToken = accessToken, onBack = { showHistory = false })
+        return
+    }
 
     suspend fun submitAttempt(current: TestDetail, active: TestAttempt, selectedAnswers: Map<String, Int>) {
         val payload = JSONObject()
@@ -315,6 +321,7 @@ fun TestCenterScreen(accessToken: String) {
             Text("TEST CENTER", color = ExamGold, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
             Text("Practice. Improve. Achieve.", color = ExamText, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
             Text("Published tests from your course will appear here.", color = ExamMuted, fontSize = 12.sp)
+            OutlinedButton(onClick = { showHistory = true }, modifier = Modifier.fillMaxWidth()) { Text("View Test History & Results") }
             if (loading) CircularProgressIndicator(color = ExamBlue)
             if (tests.isEmpty() && !loading) Text("No published tests available right now.", color = ExamMuted, fontSize = 13.sp)
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -414,6 +421,61 @@ fun DigitalLibraryScreen(accessToken: String) {
                         Text(book.title, color = ExamText, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(book.author.ifBlank { book.category }, color = ExamMuted, fontSize = 10.sp, maxLines = 1)
                         Text(if (book.unlocked) "OPEN BOOK ↗" else "LOCKED", color = if (book.unlocked) Color(0xFF83E0BB) else ExamGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        if (error.isNotBlank()) Text(error, color = Color(0xFFFF9B9B), fontSize = 12.sp)
+    }
+}
+
+
+private data class TestHistoryItem(
+    val id: String, val title: String, val status: String, val score: Double,
+    val total: Double, val correct: Int, val incorrect: Int, val unanswered: Int, val submittedAt: Long
+)
+
+@Composable
+private fun TestHistoryScreen(accessToken: String, onBack: () -> Unit) {
+    var history by remember { mutableStateOf<List<TestHistoryItem>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    fun loadHistory() {
+        scope.launch {
+            loading = true; error = ""
+            try {
+                val json = apiJson("https://drs-study-world-api.gyarasigujjar57.workers.dev", "/v1/test-attempts", accessToken)
+                val array = json.optJSONArray("attempts")
+                history = buildList {
+                    for (i in 0 until (array?.length() ?: 0)) {
+                        val a = array?.optJSONObject(i) ?: continue
+                        add(TestHistoryItem(a.optString("id"), a.optString("test_title"), a.optString("status"),
+                            a.optDouble("score"), a.optDouble("total_marks"), a.optInt("correct_count"),
+                            a.optInt("incorrect_count"), a.optInt("unanswered_count"), a.optLong("submitted_at")))
+                    }
+                }
+            } catch (e: Exception) { error = e.message ?: "History load nahi hui." }
+            finally { loading = false }
+        }
+    }
+    LaunchedEffect(accessToken) { loadHistory() }
+    Column(Modifier.fillMaxSize().background(ExamBg).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("YOUR RESULTS", color = ExamGold, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+        Text("Test History", color = ExamText, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Pichhle submitted tests aur unke marks.", color = ExamMuted, fontSize = 12.sp)
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to Test Center") }
+        if (loading) CircularProgressIndicator(color = ExamBlue)
+        if (!loading && history.isEmpty()) Text("Abhi koi submitted test result nahi hai.", color = ExamMuted, fontSize = 13.sp)
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(history.size) { index ->
+                val item = history[index]
+                Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = ExamPanel), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(item.title, color = ExamText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("${item.score} / ${item.total} marks", color = ExamGold, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Correct ${item.correct}  •  Wrong ${item.incorrect}  •  Skipped ${item.unanswered}", color = ExamMuted, fontSize = 11.sp)
+                        Text("Status: ${item.status.uppercase()}"+if (item.submittedAt > 0) "  •  "+java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a", java.util.Locale.getDefault()).format(java.util.Date(item.submittedAt * 1000)) else "", color = ExamMuted, fontSize = 10.sp)
                     }
                 }
             }

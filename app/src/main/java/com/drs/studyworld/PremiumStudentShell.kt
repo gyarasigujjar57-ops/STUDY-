@@ -85,7 +85,7 @@ private val PremiumGold = Color(0xFFE8C36A)
 private enum class MainArea(val label: String, val icon: ImageVector) {
     HOME("Home", Icons.Rounded.Home),
     LEARN("Course", Icons.Rounded.School),
-    TESTS("Tests", Icons.Rounded.Quiz),
+    TESTS("Mock Test", Icons.Rounded.Quiz),
     LIBRARY("Library", Icons.Rounded.LibraryBooks),
     PROFILE("Profile", Icons.Rounded.Person)
 }
@@ -103,7 +103,7 @@ private val learningFeatures = listOf(
     LearningFeature("Video Classes", "Recorded lessons and class resources", Icons.Rounded.PlayCircle, Color(0xFF64CDB4), MainArea.LEARN),
     LearningFeature("My Batches", "Your batches and course groups", Icons.Rounded.Groups, PremiumGold, MainArea.LEARN),
     LearningFeature("Syllabus", "Subjects, chapters and topics", Icons.Rounded.MenuBook, Color(0xFFB39BFF), MainArea.LEARN),
-    LearningFeature("Test Center", "Practice, chapter tests and mock exams", Icons.Rounded.Quiz, Color(0xFFFF829B), MainArea.TESTS),
+    LearningFeature("Mock Test", "Free mock exams for every student", Icons.Rounded.Quiz, Color(0xFFFF829B), MainArea.TESTS),
     LearningFeature("Question Practice", "Topic-wise MCQ practice", Icons.Rounded.CheckCircle, Color(0xFF62D6A9), MainArea.TESTS),
     LearningFeature("Results & Analysis", "Review scores and weak topics", Icons.Rounded.TrendingUp, PremiumBlue, MainArea.TESTS),
     LearningFeature("Digital Books", "Your digital bookshelf", Icons.Rounded.AutoStories, Color(0xFFFFB477), MainArea.LIBRARY),
@@ -236,7 +236,7 @@ private fun PremiumHome(
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MiniActionCard("My Courses", "Open learning", Icons.Rounded.School, PremiumBlue, Modifier.weight(1f)) { onAreaClick(MainArea.LEARN) }
-                MiniActionCard("Test Center", "Practice zone", Icons.Rounded.Quiz, Color(0xFFFF829B), Modifier.weight(1f)) { onAreaClick(MainArea.TESTS) }
+                MiniActionCard("Mock Test", "Free practice zone", Icons.Rounded.Quiz, Color(0xFFFF829B), Modifier.weight(1f)) { onAreaClick(MainArea.TESTS) }
             }
         }
         item {

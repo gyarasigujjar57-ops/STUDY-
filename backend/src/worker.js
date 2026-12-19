@@ -92,6 +92,60 @@ async function handle(request, env) {
     return createSession(env, { id, email, display_name: name, role: "owner" });
   }
 
+  if (method === "POST" && path === "/v1/admin/students/invitations") {
+    const session = await authenticate(request, env);
+    if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);
+    const data = await body(request);
+    const email = text(data.email, 254).toLowerCase();
+    const name = text(data.displayName, 80);
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || name.length < 2) {
+      return json({ error: "INVALID_INPUT", message: "Valid email and display name are required." }, 400);
+    }
+    if (await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first()) {
+      return json({ error: "EMAIL_ALREADY_REGISTERED" }, 409);
+    }
+    const token = randomToken(), tokenHash = await digest(token);
+    const now = Math.floor(Date.now() / 1000), expiresAt = now + 86400;
+    try {
+      await env.DB.prepare("INSERT INTO student_invites(id,email,display_name,token_hash,created_by,created_at,expires_at) VALUES(?,?,?,?,?,?,?)")
+        .bind(crypto.randomUUID(), email, name, tokenHash, session.user_id, now, expiresAt).run();
+    } catch {
+      return json({ error: "INVITATION_CREATE_FAILED" }, 409);
+    }
+    await env.DB.prepare("INSERT INTO audit_events(id,actor_id,action,target_type,target_id,created_at) VALUES(?,?,'student.invite','student_invite',?,?)")
+      .bind(crypto.randomUUID(), session.user_id, tokenHash.slice(0, 16), now).run();
+    return json({ invitationToken: token, email, displayName: name, expiresAt }, 201);
+  }
+
+  if (method === "POST" && path === "/v1/auth/register") {
+    const data = await body(request);
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    if (!await rateLimit(env, await digest("register:" + ip))) return json({ error: "TOO_MANY_ATTEMPTS" }, 429);
+    const token = text(data.invitationToken, 256), password = rawText(data.password, 256);
+    if (!token || password.length < 12 || password.length > 256) {
+      return json({ error: "INVALID_INPUT", message: "A valid invitation and password of at least 12 characters are required." }, 400);
+    }
+    const tokenHash = await digest(token), now = Math.floor(Date.now() / 1000);
+    const invite = await env.DB.prepare("SELECT id,email,display_name FROM student_invites WHERE token_hash=? AND used_at IS NULL AND expires_at>?")
+      .bind(tokenHash, now).first();
+    if (!invite) return json({ error: "INVITATION_INVALID_OR_EXPIRED" }, 400);
+    const salt = randomToken(), hash = await passwordHash(password, salt, env), userId = crypto.randomUUID();
+    try {
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO users(id,email,display_name,password_hash,salt,role,active,created_at) SELECT ?,email,display_name,?,?,'student',1,? FROM student_invites WHERE id=? AND used_at IS NULL AND expires_at>?")
+          .bind(userId, hash, salt, now, invite.id, now),
+        env.DB.prepare("UPDATE student_invites SET used_at=? WHERE id=? AND used_at IS NULL AND expires_at>?")
+          .bind(now, invite.id, now)
+      ]);
+    } catch {
+      return json({ error: "REGISTRATION_FAILED" }, 409);
+    }
+    const user = await env.DB.prepare("SELECT id,email,display_name,role FROM users WHERE id=?").bind(userId).first();
+    if (!user) return json({ error: "INVITATION_INVALID_OR_EXPIRED" }, 400);
+    await env.DB.prepare("DELETE FROM login_attempts WHERE attempt_key=?").bind(await digest("register:" + ip)).run();
+    return createSession(env, user);
+  }
+
   if (method === "POST" && path === "/v1/auth/login") {
     const data = await body(request), email = text(data.email, 254).toLowerCase(), password = rawText(data.password, 256);
     const ip = request.headers.get("CF-Connecting-IP") || "unknown", key = await digest(ip + ":" + email);

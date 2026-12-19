@@ -149,6 +149,7 @@ fun TestCenterScreen(accessToken: String) {
     var remaining by remember { mutableIntStateOf(0) }
     var questionIndex by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
+    val latestAnswers by rememberUpdatedState(answers)
 
     fun loadTests() {
         scope.launch {

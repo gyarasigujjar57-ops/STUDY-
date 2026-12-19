@@ -29,7 +29,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,7 +37,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -75,7 +73,7 @@ fun CourseHubScreen(accessToken: String) {
     var busy by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf("") }
     var reload by remember { mutableStateOf(0) }
-    val scope = rememberCoroutineScope()
+    var selectedCourse by remember { mutableStateOf<CourseCardData?>(null) }
 
     LaunchedEffect(accessToken, reload) {
         loading = true
@@ -95,7 +93,17 @@ fun CourseHubScreen(accessToken: String) {
         } finally { loading = false }
     }
 
-    val shown = if (tab == 0) courses.filter { !it.enrolled } else courses.filter { it.enrolled }
+    if (selectedCourse != null) {
+        val c = selectedCourse!!
+        RemoteCurriculumScreen(
+            baseUrl = COURSE_API,
+            course = PublishedCourse(c.id, c.title, c.description, c.free, c.price, unlocked = c.unlocked, enrolled = c.unlocked),
+            accessToken = accessToken,
+            onBack = { selectedCourse = null }
+        )
+        return
+    }
+    val shown = if (tab == 0) courses else courses.filter { it.unlocked }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("MY COURSE", color = Color(0xFFE8C36A), fontSize = 11.sp)
         Text("अपनी पढ़ाई चुनें", color = Color(0xFFF4F7FC), fontSize = 25.sp)
@@ -120,32 +128,12 @@ fun CourseHubScreen(accessToken: String) {
                         Text(course.description, color = Color(0xFF9BAFC7), fontSize = 12.sp)
                         Text(if (course.enrolled) "MY COURSE • JOINED" else if (course.free) "FREE COURSE" else "PAID • ₹" + course.price,
                             color = if (course.enrolled || course.free) Color(0xFF83E0BB) else Color(0xFFE8C36A), fontSize = 11.sp)
-                        if (course.enrolled) {
-                            Button(onClick = { notice = "Course curriculum is available through the existing learning course screen." }, modifier = Modifier.fillMaxWidth()) {
-                                Text("Open Course")
-                            }
-                        } else if (course.free) {
-                            Button(
-                                enabled = busy == null,
-                                onClick = {
-                                    scope.launch {
-                                        busy = course.id
-                                        try {
-                                            courseApi("/v1/courses/" + course.id + "/enroll", accessToken, "POST")
-                                            notice = "कोर्स My Course में जोड़ दिया गया।"
-                                            tab = 1
-                                            reload++
-                                        } catch (e: Exception) {
-                                            notice = "Join नहीं हुआ: " + (e.message ?: "Network error")
-                                        } finally { busy = null }
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text(if (busy == course.id) "Joining..." else "Join Free Course") }
+                        if (course.unlocked) {
+                            Button(onClick = { selectedCourse = course }, modifier = Modifier.fillMaxWidth()) { Text(if (tab == 0) "View Course" else "Continue Learning") }
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 androidx.compose.material3.Icon(Icons.Rounded.Lock, contentDescription = null, tint = Color(0xFFE8C36A))
-                                Text("Paid course access Admin enrollment से मिलेगा।", color = Color(0xFF9BAFC7), fontSize = 11.sp)
+                                Text("Paid course • Access Admin enrollment के बाद मिलेगा।", color = Color(0xFF9BAFC7), fontSize = 11.sp)
                             }
                         }
                     }

@@ -1,0 +1,52 @@
+name: Admin static validation
+on:
+  push:
+    paths:
+      - "admin/**"
+      - ".github/workflows/admin-validation.yml"
+  pull_request:
+    paths:
+      - "admin/**"
+      - ".github/workflows/admin-validation.yml"
+jobs:
+  validate-admin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Check practice pack JavaScript syntax
+        run: node --check admin/mock-test-packs.js
+      - name: Check inline Admin JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("admin/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script(?:\\s[^>]*)?>([\\s\\S]*?)</script>", html, re.I)
+          if not scripts:
+              raise SystemExit("No inline script found")
+          for i, script in enumerate(scripts):
+              Path(f"/tmp/admin-inline-{i}.js").write_text(script, encoding="utf-8")
+          print(f"Extracted {len(scripts)} inline script block(s)")
+          PY
+          for file in /tmp/admin-inline-*.js; do node --check "$file"; done
+      - name: Verify practice pack counts and required fields
+        run: |
+          node - <<'JS'
+          global.window = {};
+          require("./admin/mock-test-packs.js");
+          const packs = window.DRS_MOCK_TEST_PACKS;
+          if (!Array.isArray(packs) || packs.length < 2) throw new Error("Practice packs missing");
+          for (const pack of packs) {
+            const blocks = pack.text.trim().split(/\\n\\s*\\n/).filter(Boolean);
+            if (blocks.length !== 15) throw new Error(pack.id + " must contain exactly 15 questions; got " + blocks.length);
+            for (const [i, block] of blocks.entries()) {
+              for (const field of ["Question:", "A:", "B:", "Answer:"]) {
+                if (!block.includes(field)) throw new Error(pack.id + " question " + (i+1) + " missing " + field);
+              }
+            }
+          }
+          console.log("Validated " + packs.length + " packs / " + packs.reduce((n,p)=>n+p.text.trim().split(/\\n\\s*\\n/).length,0) + " MCQs");
+          JS

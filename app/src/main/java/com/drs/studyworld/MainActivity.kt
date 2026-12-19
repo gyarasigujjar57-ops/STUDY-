@@ -211,7 +211,7 @@ private fun StudyWorldApp() {
                     ModuleDetailScreen(module = module, onBack = { selectedModule = null })
                 } else {
                     when (selectedTab) {
-                        "Home" -> HomeDashboard(onModuleClick = { selectedModule = it })
+                        "Home" -> HomeDashboard(userName = activeSession.user.displayName, onModuleClick = { selectedModule = it })
                         "Courses" -> RemoteCoursesScreen()
                         "Saved" -> SimpleInfoScreen(
                             title = "Your Saved Space",
@@ -227,7 +227,7 @@ private fun StudyWorldApp() {
 }
 
 @Composable
-private fun HomeDashboard(onModuleClick: (StudyModule) -> Unit) {
+private fun HomeDashboard(userName: String, onModuleClick: (StudyModule) -> Unit) {
     val infinite = rememberInfiniteTransition(label = "hero-glow")
     val glow by infinite.animateFloat(
         initialValue = 0.35f,
@@ -243,7 +243,7 @@ private fun HomeDashboard(onModuleClick: (StudyModule) -> Unit) {
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("DRS STUDY WORLD", color = Gold, fontSize = 12.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
-                Text("Your next level starts here.", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text("Welcome, $userName", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             IconButton(onClick = { }) {
                 Icon(Icons.Rounded.Notifications, contentDescription = "Notifications", tint = White)

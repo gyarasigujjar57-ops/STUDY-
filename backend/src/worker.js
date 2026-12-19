@@ -164,6 +164,73 @@ async function handle(request, env) {
     await env.DB.prepare("INSERT INTO audit_events(id,actor_id,action,target_type,target_id,created_at) VALUES(?,?,'course.update','course',?,?)").bind(crypto.randomUUID(), session.user_id, id, now).run();
     return json({ ok: true });
   }
+
+  const learningAdmin = path.match(/^\\/v1\\/admin\\/learning\\/(subjects|chapters|lessons|resources|tests)$/);
+  if (learningAdmin && method === "POST") {
+    if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);
+    const kind = learningAdmin[1], data = await body(request), title = text(data.title, 160), description = text(data.description, 3000);
+    if (title.length < 2) return json({ error: "INVALID_TITLE" }, 400);
+    const id = crypto.randomUUID(), now = Math.floor(Date.now() / 1000), order = Math.max(0, Math.min(100000, Number(data.sortOrder) || 0));
+    if (kind === "subjects") {
+      const parentId = text(data.courseId, 64);
+      if (!await env.DB.prepare("SELECT id FROM courses WHERE id=?").bind(parentId).first()) return json({ error: "COURSE_NOT_FOUND" }, 404);
+      await env.DB.prepare("INSERT INTO subjects(id,course_id,title,description,sort_order,status,created_at,updated_at) VALUES(?,?,?,?,?,'draft',?,?)").bind(id,parentId,title,description,order,now,now).run();
+    } else if (kind === "chapters") {
+      const parentId = text(data.subjectId, 64);
+      if (!await env.DB.prepare("SELECT id FROM subjects WHERE id=?").bind(parentId).first()) return json({ error: "SUBJECT_NOT_FOUND" }, 404);
+      await env.DB.prepare("INSERT INTO chapters(id,subject_id,title,description,sort_order,status,created_at,updated_at) VALUES(?,?,?,?,?,'draft',?,?)").bind(id,parentId,title,description,order,now,now).run();
+    } else if (kind === "lessons") {
+      const parentId = text(data.chapterId, 64), videoUrl = text(data.videoUrl, 2048);
+      if (!await env.DB.prepare("SELECT id FROM chapters WHERE id=?").bind(parentId).first()) return json({ error: "CHAPTER_NOT_FOUND" }, 404);
+      if (videoUrl && !/^https:\\/\\//i.test(videoUrl)) return json({ error: "HTTPS_VIDEO_URL_REQUIRED" }, 400);
+      await env.DB.prepare("INSERT INTO lessons(id,chapter_id,title,description,video_url,duration_seconds,sort_order,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'draft',?,?)").bind(id,parentId,title,description,videoUrl,Math.max(0,Math.min(86400,Number(data.durationSeconds)||0)),order,now,now).run();
+    } else if (kind === "resources") {
+      const parentId = text(data.chapterId, 64), resourceType = text(data.resourceType, 10), resourceUrl = text(data.resourceUrl, 2048);
+      if (!await env.DB.prepare("SELECT id FROM chapters WHERE id=?").bind(parentId).first()) return json({ error: "CHAPTER_NOT_FOUND" }, 404);
+      if (!["note","pdf","link"].includes(resourceType) || !/^https:\\/\\//i.test(resourceUrl)) return json({ error: "INVALID_RESOURCE" }, 400);
+      await env.DB.prepare("INSERT INTO learning_resources(id,chapter_id,title,resource_type,resource_url,sort_order,status,created_at,updated_at) VALUES(?,?,?,?,?,?,'draft',?,?)").bind(id,parentId,title,resourceType,resourceUrl,order,now,now).run();
+    } else {
+      const parentId = text(data.chapterId, 64);
+      if (!await env.DB.prepare("SELECT id FROM chapters WHERE id=?").bind(parentId).first()) return json({ error: "CHAPTER_NOT_FOUND" }, 404);
+      await env.DB.prepare("INSERT INTO tests(id,chapter_id,title,description,duration_minutes,total_marks,status,created_at,updated_at) VALUES(?,?,?,?,?,?,'draft',?,?)").bind(id,parentId,title,description,Math.max(0,Math.min(600,Number(data.durationMinutes)||0)),Math.max(0,Math.min(10000,Number(data.totalMarks)||0)),now,now).run();
+    }
+    await env.DB.prepare("INSERT INTO audit_events(id,actor_id,action,target_type,target_id,created_at) VALUES(?,?,?,?,?,?)").bind(crypto.randomUUID(),session.user_id,"learning."+kind.slice(0,-1)+".create",kind,id,now).run();
+    return json({ id, kind, status: "draft" }, 201);
+  }
+
+  const learningPublish = path.match(/^\\/v1\\/admin\\/learning\\/(subjects|chapters|lessons|resources|tests)\\/([a-f0-9-]+)$/i);
+  if (learningPublish && method === "PATCH") {
+    if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);
+    const kind = learningPublish[1], id = learningPublish[2], data = await body(request), status = text(data.status, 20);
+    if (!["draft","published","archived"].includes(status)) return json({ error: "INVALID_STATUS" }, 400);
+    const table = {subjects:"subjects",chapters:"chapters",lessons:"lessons",resources:"learning_resources",tests:"tests"}[kind];
+    const updated = await env.DB.prepare("UPDATE "+table+" SET status=?,updated_at=? WHERE id=?").bind(status,Math.floor(Date.now()/1000),id).run();
+    if (!updated.meta || updated.meta.changes !== 1) return json({ error: "NOT_FOUND" }, 404);
+    return json({ ok: true, status });
+  }
+
+  if (method === "GET" && /^\\/v1\\/learning\\/courses\\/[a-f0-9-]+$/i.test(path)) {
+    const courseId = path.split("/").pop();
+    const course = await env.DB.prepare("SELECT id,title,description FROM courses WHERE id=? AND status='published'").bind(courseId).first();
+    if (!course) return json({ error: "NOT_FOUND" }, 404);
+    const subjects = await env.DB.prepare("SELECT id,title,description,sort_order FROM subjects WHERE course_id=? AND status='published' ORDER BY sort_order,title").bind(courseId).all();
+    const output = [];
+    for (const subject of subjects.results) {
+      const chapters = await env.DB.prepare("SELECT id,title,description,sort_order FROM chapters WHERE subject_id=? AND status='published' ORDER BY sort_order,title").bind(subject.id).all();
+      const chapterOutput = [];
+      for (const chapter of chapters.results) {
+        const [lessons,resources,tests] = await Promise.all([
+          env.DB.prepare("SELECT id,title,description,video_url,duration_seconds,sort_order FROM lessons WHERE chapter_id=? AND status='published' ORDER BY sort_order,title").bind(chapter.id).all(),
+          env.DB.prepare("SELECT id,title,resource_type,resource_url,sort_order FROM learning_resources WHERE chapter_id=? AND status='published' ORDER BY sort_order,title").bind(chapter.id).all(),
+          env.DB.prepare("SELECT id,title,description,duration_minutes,total_marks FROM tests WHERE chapter_id=? AND status='published' ORDER BY updated_at DESC").bind(chapter.id).all()
+        ]);
+        chapterOutput.push({...chapter,lessons:lessons.results,resources:resources.results,tests:tests.results});
+      }
+      output.push({...subject,chapters:chapterOutput});
+    }
+    return json({course,subjects:output});
+  }
+
   return json({ error: "NOT_FOUND" }, 404);
 }
 export default {

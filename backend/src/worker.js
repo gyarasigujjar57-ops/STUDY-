@@ -215,6 +215,62 @@ async function handle(request, env) {
   const session = await authenticate(request, env);
 
 
+
+  // Admin announcements and student notification inbox.
+  if (path === "/v1/admin/announcements" && method === "GET") {
+    if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);
+    const rows = await env.DB.prepare("SELECT a.id,a.title,a.message,a.audience,a.course_id,a.status,a.created_at,a.updated_at,c.title AS course_title FROM announcements a LEFT JOIN courses c ON c.id=a.course_id ORDER BY a.created_at DESC LIMIT 200").all();
+    return json({ announcements: rows.results });
+  }
+  if (path === "/v1/admin/announcements" && method === "POST") {
+    if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);
+    const data = await body(request), title = text(data.title, 120), message = text(data.message, 5000);
+    const audience = text(data.audience, 20), courseId = text(data.courseId, 64), status = text(data.status, 20);
+    if (title.length < 3 || message.length < 3 || !["all","course"].includes(audience) || !["draft","published","archived"].includes(status) || (audience === "course" && !courseId)) return json({ error: "INVALID_ANNOUNCEMENT" }, 400);
+    if (audience === "course" && !await env.DB.prepare("SELECT id FROM courses WHERE id=?").bind(courseId).first()) return json({ error: "COURSE_NOT_FOUND" }, 404);
+    const id = crypto.randomUUID(), now = Math.floor(Date.now()/1000);
+    await env.DB.prepare("INSERT INTO announcements(id,title,message,audience,course_id,status,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)")
+      .bind(id,title,message,audience,audience === "course" ? courseId : null,status,session.user_id,now,now).run();
+    await env.DB.prepare("INSERT INTO audit_events(id,actor_id,action,target_type,target_id,created_at) VALUES(?,?,?,?,?,?)")
+      .bind(crypto.randomUUID(),session.user_id,"announcement.create","announcement",id,now).run();
+    return json({ ok:true,id },201);
+  }
+  const announcementMatch = path.match(/^\/v1\/admin\/announcements\/([a-f0-9-]+)$/i);
+  if (announcementMatch && method === "PATCH") {
+    if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);
+    const data = await body(request), id = announcementMatch[1], status = text(data.status,20);
+    if (!["draft","published","archived"].includes(status)) return json({ error:"INVALID_STATUS" },400);
+    const now = Math.floor(Date.now()/1000);
+    const result = await env.DB.prepare("UPDATE announcements SET status=?,updated_at=? WHERE id=?").bind(status,now,id).run();
+    if (!result.meta || result.meta.changes !== 1) return json({ error:"NOT_FOUND" },404);
+    await env.DB.prepare("INSERT INTO audit_events(id,actor_id,action,target_type,target_id,created_at) VALUES(?,?,?,?,?,?)")
+      .bind(crypto.randomUUID(),session.user_id,"announcement.status","announcement",id,now).run();
+    return json({ok:true,status});
+  }
+  if (path === "/v1/announcements" && method === "GET") {
+    if (!session) return json({error:"UNAUTHENTICATED"},401);
+    const rows = await env.DB.prepare(`
+      SELECT a.id,a.title,a.message,a.audience,a.created_at,
+      CASE WHEN r.read_at IS NULL THEN 0 ELSE 1 END AS is_read,r.read_at
+      FROM announcements a
+      LEFT JOIN announcement_reads r ON r.announcement_id=a.id AND r.student_id=?
+      WHERE a.status='published' AND (a.audience='all' OR EXISTS (
+        SELECT 1 FROM course_enrollments e WHERE e.student_id=? AND e.course_id=a.course_id AND e.status='active'
+      ))
+      ORDER BY a.created_at DESC LIMIT 100
+    `).bind(session.user_id,session.user_id).all();
+    return json({announcements:rows.results,unread:rows.results.filter(x=>!x.is_read).length});
+  }
+  const readMatch = path.match(/^\/v1\/announcements\/([a-f0-9-]+)\/read$/i);
+  if (readMatch && method === "POST") {
+    if (!session) return json({error:"UNAUTHENTICATED"},401);
+    const id=readMatch[1], now=Math.floor(Date.now()/1000);
+    const visible=await env.DB.prepare("SELECT id FROM announcements a WHERE id=? AND status='published' AND (audience='all' OR EXISTS (SELECT 1 FROM course_enrollments e WHERE e.student_id=? AND e.course_id=a.course_id AND e.status='active'))").bind(id,session.user_id).first();
+    if (!visible) return json({error:"NOT_FOUND"},404);
+    await env.DB.prepare("INSERT OR IGNORE INTO announcement_reads(announcement_id,student_id,read_at) VALUES(?,?,?)").bind(id,session.user_id,now).run();
+    return json({ok:true});
+  }
+
   // Student test history and admin-wide result review.
   if (method === "GET" && path === "/v1/test-attempts") {
     if (!session) return json({ error: "UNAUTHENTICATED" }, 401);

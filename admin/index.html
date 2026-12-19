@@ -78,6 +78,21 @@ button,input,textarea,select{font:inherit}.shell{max-width:1200px;margin:auto;pa
  </div>
  <div class="row"><button class="btn" id="saveContentBtn">Save as Draft</button><button class="btn secondary" id="clearContentBtn">Clear</button></div>
  <div class="status" id="contentStatus"></div>
+ <div style="border-top:1px solid var(--line);margin-top:16px;padding-top:16px">
+  <div class="eyebrow">TEST QUESTION BUILDER</div><h3 class="section-title">Add MCQ to a test</h3>
+  <div class="editor">
+   <div class="field wide"><label>Test ID</label><input class="input" id="questionTestId" placeholder="Save a test first, then paste its ID"></div>
+   <div class="field wide"><label>Question</label><textarea class="input" id="questionText" maxlength="4000" placeholder="Write question here"></textarea></div>
+   <div class="field"><label>Option A</label><input class="input" id="optionA" maxlength="500"></div>
+   <div class="field"><label>Option B</label><input class="input" id="optionB" maxlength="500"></div>
+   <div class="field"><label>Option C (optional)</label><input class="input" id="optionC" maxlength="500"></div>
+   <div class="field"><label>Option D (optional)</label><input class="input" id="optionD" maxlength="500"></div>
+   <div class="field"><label>Correct option</label><select class="input" id="correctOption"><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select></div>
+   <div class="field"><label>Marks</label><input class="input" id="questionMarks" type="number" min="1" max="1000" value="1"></div>
+   <div class="field wide"><label>Explanation (optional)</label><textarea class="input" id="questionExplanation" maxlength="3000"></textarea></div>
+  </div>
+  <button class="btn" id="addQuestionBtn">Add question</button><div class="status" id="questionStatus"></div>
+ </div>
  <div class="field"><label>Publish an existing item</label><div class="row"><select class="input" id="publishKind" style="max-width:180px"><option value="subjects">Subject</option><option value="chapters">Chapter</option><option value="lessons">Lesson</option><option value="resources">Resource</option><option value="tests">Test</option></select><input class="input" id="publishId" placeholder="Item ID"><select class="input" id="publishStatus" style="max-width:160px"><option value="published">Published</option><option value="draft">Draft</option><option value="archived">Archived</option></select><button class="btn secondary" id="publishBtn">Update status</button></div></div>
 </div>
 <div class="status" id="appStatus"></div>
@@ -202,7 +217,7 @@ async function saveContent(){
  if(kind==="resources"){payload.resourceType=$("resourceType").value;payload.resourceUrl=$("contentUrl").value.trim()}
  if(kind==="tests"){payload.durationMinutes=Number($("contentDuration").value)||0;payload.totalMarks=Number($("contentMarks").value)||0;payload.isFree=$("testAccess").value==="free";payload.priceRupees=Number($("testPrice").value)||0;payload.negativeMarking=Number($("negativeMarking").value)||0;payload.passMarks=Number($("passMarks").value)||0;payload.maxAttempts=Number($("maxAttempts").value)||1;payload.shuffleQuestions=$("shuffleQuestions").value==="1";payload.autoSubmit=$("autoSubmit").value==="1";payload.availableFrom=$("availableFrom").value||null;payload.availableUntil=$("availableUntil").value||null;if(!payload.isFree&&payload.priceRupees<1){setStatus("contentStatus","Paid test ke liye price ₹1 ya usse zyada rakhein.","error");return;}}
  $("saveContentBtn").disabled=true;setStatus("contentStatus","Saving draft...");
- try{const result=await api("/v1/admin/learning/"+kind,{method:"POST",body:JSON.stringify(payload)});$("publishKind").value=kind;$("publishId").value=result.id;setStatus("contentStatus","Draft saved. Item ID: "+result.id+" — publish karne ke liye neeche status update karein.","ok")}
+ try{const result=await api("/v1/admin/learning/"+kind,{method:"POST",body:JSON.stringify(payload)});$("publishKind").value=kind;$("publishId").value=result.id;if(kind==="tests")$("questionTestId").value=result.id;setStatus("contentStatus","Draft saved. Item ID: "+result.id+" — publish karne ke liye neeche status update karein.","ok")}
  catch(e){setStatus("contentStatus",e.message,"error")}finally{$("saveContentBtn").disabled=false}
 }
 async function publishContent(){
@@ -214,6 +229,16 @@ async function publishContent(){
 $("contentKind").addEventListener("change",syncContentFields);
 $("saveContentBtn").addEventListener("click",saveContent);
 $("clearContentBtn").addEventListener("click",()=>{["contentParent","contentTitle","contentDescription","contentUrl"].forEach(id=>$(id).value="");$("contentOrder").value="0";$("contentDuration").value="0";$("contentMarks").value="0";setStatus("contentStatus","")});
+async function addQuestion(){
+ const testId=$("questionTestId").value.trim(),questionText=$("questionText").value.trim();
+ const options=["optionA","optionB","optionC","optionD"].map(id=>$(id).value.trim()).filter(Boolean);
+ const correctOption=Number($("correctOption").value),marks=Number($("questionMarks").value)||1;
+ if(!testId||questionText.length<3||options.length<2||correctOption>=options.length){setStatus("questionStatus","Test ID, question, kam se kam 2 options aur valid correct option zaroori hain.","error");return}
+ $("addQuestionBtn").disabled=true;setStatus("questionStatus","Question save ho raha hai...");
+ try{const result=await api("/v1/admin/learning/tests/"+testId+"/questions",{method:"POST",body:JSON.stringify({questionText,options,correctOption,marks,explanation:$("questionExplanation").value.trim()})});setStatus("questionStatus","Question saved. ID: "+result.id,"ok");["questionText","optionA","optionB","optionC","optionD","questionExplanation"].forEach(id=>$(id).value="");}
+ catch(e){setStatus("questionStatus",e.message,"error")}finally{$("addQuestionBtn").disabled=false}
+}
+$("addQuestionBtn").addEventListener("click",addQuestion);
 $("publishBtn").addEventListener("click",publishContent);syncContentFields();
 $("logoutBtn").addEventListener("click", async function(){ if(refreshToken){ await fetch(apiBase+"/v1/auth/logout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({refreshToken:refreshToken})}).catch(function(){}); } accessToken=""; refreshToken=""; currentUser=null; courses=[]; $("appView").classList.add("hidden"); $("loginView").classList.remove("hidden"); setConnected(false); setStatus("loginStatus","Signed out."); });
 </script>

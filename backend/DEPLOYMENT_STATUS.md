@@ -15,7 +15,7 @@ Last checked: 2026-12-19
 - Observability and persistent invocation logs are enabled (re-applied after script upload).
 - Cloudflare Pages project: `drs-study-world-admin`; URL: https://drs-study-world-admin.pages.dev
 - Admin panel source includes first-owner bootstrap, login, course controls and a curriculum builder for subjects, chapters, lessons, notes/resources and tests. Pages production deployment `8babfb9c-4f1f-4f3d-a66c-bdc67f936ecf` succeeded on 2026-12-19.
-- Android published-course screen is preconfigured with the Worker URL.
+- Android published-course screen is preconfigured with the Worker URL and now opens the published curriculum endpoint for subjects, chapters, lessons, resources and tests (source committed; build not yet verified).
 
 ## Security implementation
 - PBKDF2-HMAC-SHA-256 uses 100,000 iterations because the deployed Workers Web Crypto runtime reported that higher counts are unsupported.

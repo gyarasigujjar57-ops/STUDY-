@@ -447,20 +447,48 @@ async function handle(request, env) {
     if (Number(test.is_free)===0 && !adminOnly(session)) return json({ error: "PAID_TEST_LOCKED" }, 403);
     if (test.available_from && now < test.available_from) return json({ error: "TEST_NOT_STARTED" }, 403);
     if (test.available_until && now > test.available_until) return json({ error: "TEST_CLOSED" }, 403);
+    const existing = await env.DB.prepare("SELECT id,started_at,answers_json,marked_for_review_json,current_question_index,attempt_mode FROM test_attempts WHERE test_id=? AND student_id=? AND status='started' ORDER BY started_at DESC LIMIT 1").bind(testId,session.user_id).first();
+    if (existing) {
+      const durationSeconds=Math.max(0,Number(test.max_attempts)||0); // attempt is resumed with original server start time
+      return json({ attemptId:existing.id,startedAt:existing.started_at,answers:JSON.parse(existing.answers_json||"{}"),markedForReview:JSON.parse(existing.marked_for_review_json||"[]"),currentQuestionIndex:Number(existing.current_question_index)||0,mode:existing.attempt_mode||"exam",resumed:true });
+    }
     const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM test_attempts WHERE test_id=? AND student_id=?").bind(testId,session.user_id).first();
     if (Number(count.total)>=Math.max(1,Number(test.max_attempts)||1)) return json({ error: "MAX_ATTEMPTS_REACHED" }, 409);
     const questionCount = await env.DB.prepare("SELECT COUNT(*) AS total FROM test_questions WHERE test_id=?").bind(testId).first();
     if (!Number(questionCount.total)) return json({ error: "TEST_HAS_NO_QUESTIONS" }, 409);
+    const data=await body(request);
+    const mode=data.mode==="practice"?"practice":"exam";
     const attemptId=crypto.randomUUID();
-    await env.DB.prepare("INSERT INTO test_attempts(id,test_id,student_id,status,started_at) VALUES(?,?,?,'started',?)").bind(attemptId,testId,session.user_id,now).run();
-    return json({ attemptId,startedAt:now,questionCount:Number(questionCount.total) },201);
+    await env.DB.prepare("INSERT INTO test_attempts(id,test_id,student_id,status,started_at,attempt_mode) VALUES(?,?,?,'started',?,?)").bind(attemptId,testId,session.user_id,now,mode).run();
+    return json({ attemptId,startedAt:now,questionCount:Number(questionCount.total),answers:{},markedForReview:[],currentQuestionIndex:0,mode,resumed:false },201);
+  }
+
+  const testAttemptSave = path.match(/^\/v1\/tests\/([a-f0-9-]+)\/attempts\/([a-f0-9-]+)$/i);
+  if (testAttemptSave && method === "PUT") {
+    if (!session) return json({ error: "UNAUTHENTICATED" },401);
+    const testId=testAttemptSave[1],attemptId=testAttemptSave[2],data=await body(request),now=Math.floor(Date.now()/1000);
+    const attempt=await env.DB.prepare("SELECT id,status,started_at,attempt_mode FROM test_attempts WHERE id=? AND test_id=? AND student_id=?").bind(attemptId,testId,session.user_id).first();
+    if (!attempt) return json({error:"ATTEMPT_NOT_FOUND"},404);
+    if (attempt.status!=="started") return json({error:"ATTEMPT_ALREADY_SUBMITTED"},409);
+    const test=await env.DB.prepare("SELECT duration_minutes FROM tests WHERE id=?").bind(testId).first();
+    const durationSeconds=Math.max(0,Number(test?.duration_minutes)||0)*60;
+    if (attempt.attempt_mode!=="practice" && durationSeconds>0 && now-attempt.started_at>durationSeconds+30) return json({error:"ATTEMPT_TIME_EXPIRED"},409);
+    const answers=data.answers&&typeof data.answers==="object"&&!Array.isArray(data.answers)?data.answers:{};
+    const review=Array.isArray(data.markedForReview)?data.markedForReview.filter(x=>typeof x==="string").slice(0,1000):[];
+    const rows=await env.DB.prepare("SELECT id,options_json FROM test_questions WHERE test_id=?").bind(testId).all();
+    const known=new Map(rows.results.map(q=>[q.id,JSON.parse(q.options_json||"[]").length]));
+    for(const [id,value] of Object.entries(answers)) if(!known.has(id)||!Number.isInteger(value)||value<0||value>=known.get(id)) return json({error:"INVALID_ANSWER",questionId:id},400);
+    for(const id of review) if(!known.has(id)) return json({error:"UNKNOWN_QUESTION",questionId:id},400);
+    const index=Math.max(0,Math.min(999,Number(data.currentQuestionIndex)||0));
+    await env.DB.prepare("UPDATE test_attempts SET answers_json=?,marked_for_review_json=?,current_question_index=? WHERE id=? AND status='started'").bind(JSON.stringify(answers),JSON.stringify([...new Set(review)]),index,attemptId).run();
+    return json({ok:true,savedAt:now});
   }
 
   const testAttemptSubmit = path.match(/^\/v1\/tests\/([a-f0-9-]+)\/attempts\/([a-f0-9-]+)\/submit$/i);
   if (testAttemptSubmit && method === "POST") {
     if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
     const testId=testAttemptSubmit[1],attemptId=testAttemptSubmit[2],data=await body(request),now=Math.floor(Date.now()/1000);
-    const attempt=await env.DB.prepare("SELECT id,status,started_at FROM test_attempts WHERE id=? AND test_id=? AND student_id=?").bind(attemptId,testId,session.user_id).first();
+    const attempt=await env.DB.prepare("SELECT id,status,started_at,attempt_mode FROM test_attempts WHERE id=? AND test_id=? AND student_id=?").bind(attemptId,testId,session.user_id).first();
     if (!attempt) return json({ error: "ATTEMPT_NOT_FOUND" },404);
     if (attempt.status!=="started") return json({ error: "ATTEMPT_ALREADY_SUBMITTED" },409);
     const test=await env.DB.prepare("SELECT duration_minutes,negative_marking,pass_marks FROM tests WHERE id=? AND status='published'").bind(testId).first();
@@ -470,7 +498,7 @@ async function handle(request, env) {
     const known=new Set(rows.results.map(q=>q.id));
     for(const key of Object.keys(answers)) if(!known.has(key)) return json({error:"UNKNOWN_QUESTION",questionId:key},400);
     const durationSeconds=Math.max(0,Number(test.duration_minutes)||0)*60;
-    if(durationSeconds>0 && now-attempt.started_at>durationSeconds+30) return json({error:"ATTEMPT_TIME_EXPIRED"},409);
+    if(attempt.attempt_mode!=="practice" && durationSeconds>0 && now-attempt.started_at>durationSeconds+30) return json({error:"ATTEMPT_TIME_EXPIRED"},409);
     let score=0,correct=0,incorrect=0,unanswered=0,totalMarks=0;
     const review=[];
     for(const q of rows.results){
@@ -485,7 +513,7 @@ async function handle(request, env) {
     }
     score=Math.max(0,Math.round(score*100)/100);
     const answersJson=JSON.stringify(answers);
-    const changed=await env.DB.prepare("UPDATE test_attempts SET status='submitted',answers_json=?,score=?,total_marks=?,correct_count=?,incorrect_count=?,unanswered_count=?,submitted_at=? WHERE id=? AND status='started'").bind(answersJson,score,totalMarks,correct,incorrect,unanswered,now,attemptId).run();
+    const changed=await env.DB.prepare("UPDATE test_attempts SET status='submitted',answers_json=?,marked_for_review_json='[]',score=?,total_marks=?,correct_count=?,incorrect_count=?,unanswered_count=?,submitted_at=? WHERE id=? AND status='started'").bind(answersJson,score,totalMarks,correct,incorrect,unanswered,now,attemptId).run();
     if(!changed.meta||changed.meta.changes!==1) return json({error:"ATTEMPT_ALREADY_SUBMITTED"},409);
     return json({result:{attemptId,testId,score,totalMarks,correctCount:correct,incorrectCount:incorrect,unansweredCount:unanswered,accuracy:rows.results.length?Math.round(correct/rows.results.length*10000)/100:0,passed:score>=Number(test.pass_marks||0),startedAt:attempt.started_at,submittedAt:now},review});
   }

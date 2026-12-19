@@ -246,7 +246,7 @@ async function handle(request, env) {
     `).bind(testId).first();
     if (!test) return json({ error: "TEST_NOT_FOUND" }, 404);
     const enrollment = Number(test.course_is_free)===1 || adminOnly(session) ? true :
-      !!(await env.DB.prepare("SELECT id FROM course_enrollments e JOIN chapters ch ON ch.id=? JOIN subjects s ON s.id=ch.subject_id WHERE e.course_id=s.course_id AND e.student_id=? AND e.status='active'").bind((await env.DB.prepare("SELECT chapter_id FROM tests WHERE id=?").bind(testId).first()).chapter_id,session.user_id).first());
+      !!(await env.DB.prepare("SELECT e.id FROM course_enrollments e JOIN chapters ch ON ch.id=? JOIN subjects s ON s.id=ch.subject_id WHERE e.course_id=s.course_id AND e.student_id=? AND e.status='active'").bind((await env.DB.prepare("SELECT chapter_id FROM tests WHERE id=?").bind(testId).first()).chapter_id,session.user_id).first());
     if (!enrollment) return json({ error: "COURSE_LOCKED" }, 403);
     if (Number(test.test_is_free)===0 && !adminOnly(session)) return json({ error: "PAID_TEST_LOCKED" }, 403);
     const questions = await env.DB.prepare("SELECT id,question_text,options_json,marks,sort_order FROM test_questions WHERE test_id=? ORDER BY sort_order,id").bind(testId).all();

@@ -447,6 +447,9 @@ private fun ModuleDetailScreen(module: StudyModule, onBack: () -> Unit) {
 private fun LoginScreen() {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var invitationToken by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var showRegistration by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Sign in securely with your DRS account.") }
     var busy by remember { mutableStateOf(false) }
     var signedInAs by remember { mutableStateOf<String?>(null) }
@@ -478,30 +481,66 @@ private fun LoginScreen() {
         Text(if (signedInAs == null) "Welcome back." else "Welcome, $signedInAs", color = White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
         Text("Sign in to your DRS learning account.", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp, bottom = 24.dp))
         if (signedInAs == null) {
-            OutlinedTextField(value = email, onValueChange = { email = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Email address") })
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation(), label = { Text("Password") })
-            Spacer(Modifier.height(18.dp))
-            Button(
-                enabled = !busy && email.isNotBlank() && password.isNotBlank(),
-                onClick = {
-                    busy = true
-                    message = "Connecting securely..."
-                    scope.launch {
-                        val result = authRepository.signIn(LoginRequest(email, password))
-                        busy = false
-                        result.onSuccess { session ->
-                            sessionStore.save(session)
-                            signedInAs = session.user.displayName
-                            message = "Signed in successfully. Role: ${session.user.roles.joinToString()}"
-                            password = ""
-                        }.onFailure { error ->
-                            message = error.message ?: "Login nahi ho paya. Dobara try karein."
+            if (showRegistration) {
+                Text("INVITED STUDENT REGISTRATION", color = Gold, fontSize = 10.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
+                OutlinedTextField(value = invitationToken, onValueChange = { invitationToken = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("One-time invitation code") })
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation(), label = { Text("Create password (12+ characters)") })
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(value = confirmPassword, onValueChange = { confirmPassword = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation(), label = { Text("Confirm password") })
+                Spacer(Modifier.height(16.dp))
+                Button(
+                    enabled = !busy && invitationToken.isNotBlank() && password.length >= 12 && password == confirmPassword,
+                    onClick = {
+                        busy = true
+                        message = "Validating invitation securely..."
+                        scope.launch {
+                            val result = authRepository.register(invitationToken, password)
+                            busy = false
+                            result.onSuccess { session ->
+                                sessionStore.save(session)
+                                signedInAs = session.user.displayName
+                                message = "Student account created. Role: student"
+                                password = ""
+                                confirmPassword = ""
+                                invitationToken = ""
+                            }.onFailure { error ->
+                                message = error.message ?: "Registration nahi ho paya."
+                            }
                         }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(if (busy) "Signing in..." else "Sign in") }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (busy) "Creating account..." else "Create student account") }
+                Text("Invitation one-time hai aur 24 ghante mein expire hoga. Password plain text mein store nahi hota.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                Button(onClick = { showRegistration = false; password = ""; confirmPassword = ""; invitationToken = ""; message = "Sign in securely with your DRS account." }, modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text("Back to sign in") }
+            } else {
+                OutlinedTextField(value = email, onValueChange = { email = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Email address") })
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation(), label = { Text("Password") })
+                Spacer(Modifier.height(18.dp))
+                Button(
+                    enabled = !busy && email.isNotBlank() && password.isNotBlank(),
+                    onClick = {
+                        busy = true
+                        message = "Connecting securely..."
+                        scope.launch {
+                            val result = authRepository.signIn(LoginRequest(email, password))
+                            busy = false
+                            result.onSuccess { session ->
+                                sessionStore.save(session)
+                                signedInAs = session.user.displayName
+                                message = "Signed in successfully. Role: ${session.user.roles.joinToString()}"
+                                password = ""
+                            }.onFailure { error ->
+                                message = error.message ?: "Login nahi ho paya. Dobara try karein."
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (busy) "Signing in..." else "Sign in") }
+                Button(onClick = { showRegistration = true; password = ""; message = "Admin se mila hua one-time invitation code enter karein." }, modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text("Register with invitation") }
+                Text("Student registration sirf Admin invitation se hota hai. Password recovery abhi available nahi hai.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+            }
         } else {
             Button(
                 enabled = !busy,
@@ -521,8 +560,6 @@ private fun LoginScreen() {
         }
         Spacer(Modifier.height(14.dp))
         Text(message, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-        Spacer(Modifier.height(18.dp))
-        Text("New student registration and password recovery are not enabled yet.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
     }
 }
 

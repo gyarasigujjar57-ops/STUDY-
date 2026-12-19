@@ -27,7 +27,7 @@ async function passwordHash(password, salt, env) {
   // Cloudflare Workers Web Crypto currently caps PBKDF2 at 100,000 iterations.
   // A separately stored Worker secret (pepper) adds protection against a D1-only leak.
   if (!env.PASSWORD_PEPPER || env.PASSWORD_PEPPER.length < 40) throw new Error("PASSWORD_PEPPER_NOT_CONFIGURED");
-  const material = password + "\\u0000" + env.PASSWORD_PEPPER;
+  const material = password + "\u0000" + env.PASSWORD_PEPPER;
   const key = await crypto.subtle.importKey("raw", enc.encode(material), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: enc.encode(salt), iterations: 100000, hash: "SHA-256" }, key, 256);
   return b64url(new Uint8Array(bits));

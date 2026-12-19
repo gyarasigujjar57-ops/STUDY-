@@ -166,6 +166,17 @@ async function handle(request, env) {
   }
 
   const learningAdmin = path.match(/^\/v1\/admin\/learning\/(subjects|chapters|lessons|resources|tests)$/);
+ 
+  if (learningAdmin && method === "GET") {
+    if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);
+    const kind = learningAdmin[1], parentKey = kind === "subjects" ? "courseId" : kind === "chapters" ? "subjectId" : "chapterId";
+    const parentId = text(url.searchParams.get(parentKey), 64);
+    if (!parentId) return json({ error: "PARENT_ID_REQUIRED", parentKey }, 400);
+    const table = {subjects:"subjects",chapters:"chapters",lessons:"lessons",resources:"learning_resources",tests:"tests"}[kind];
+    const column = kind === "subjects" ? "course_id" : kind === "chapters" ? "subject_id" : "chapter_id";
+    const rows = await env.DB.prepare("SELECT * FROM "+table+" WHERE "+column+"=? ORDER BY sort_order,created_at").bind(parentId).all();
+    return json({ items: rows.results });
+  }
   if (learningAdmin && method === "POST") {
     if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);
     const kind = learningAdmin[1], data = await body(request), title = text(data.title, 160), description = text(data.description, 3000);

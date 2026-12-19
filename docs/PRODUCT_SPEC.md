@@ -18,7 +18,7 @@
 - Results, explanations and incorrect-question review
 - Spaced revision and flashcards
 - Timetable and reminders (study, water, meals, breaks)
-- Homework and attendance
+- Attendance history and class participation
 - Doubt submission and responses
 - Government recruitment notices with official-source URLs
 - Search, bookmarks, profile and progress
@@ -32,7 +32,7 @@
 - Test builder (questions, options, correct answer, marks, negative marks, duration, schedule)
 - Revision set manager
 - Timetable and reminder manager
-- Homework and attendance manager
+- Attendance session and register manager
 - Recruitment notice manager
 - Notifications and announcements
 - Feature visibility/order controls

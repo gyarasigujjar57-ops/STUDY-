@@ -43,6 +43,12 @@ button,input,textarea,select{font:inherit}.shell{max-width:1200px;margin:auto;pa
 <div class="field wide"><label for="courseDescription">Description</label><textarea class="input" id="courseDescription" maxlength="2000" placeholder="Short course description"></textarea></div>
 <div class="field"><label for="courseStatus">Publishing status</label><select class="input" id="courseStatus"><option value="draft">Draft — hidden from students</option><option value="published">Published — visible in Android app</option><option value="archived">Archived — hidden from students</option></select></div>
 <div class="field"><label>Visibility rule</label><div class="muted" style="padding:12px 0">Only Published courses are returned to the student API.</div></div>
+<div class="field wide"><label for="courseThumbnail">Course thumbnail / photo HTTPS URL</label><input class="input" id="courseThumbnail" placeholder="https://..."></div>
+<div class="field"><label for="courseAccess">Course access</label><select class="input" id="courseAccess"><option value="free">Free — open to all</option><option value="paid">Paid — locked until purchase</option></select></div>
+<div class="field"><label for="coursePrice">Price (₹)</label><input class="input" id="coursePrice" type="number" min="0" max="10000000" value="0"></div>
+<div class="field"><label for="courseDiscount">Discount (%)</label><input class="input" id="courseDiscount" type="number" min="0" max="100" value="0"></div>
+<div class="field"><label for="courseDuration">Access validity (days; 0 = no expiry)</label><input class="input" id="courseDuration" type="number" min="0" max="3650" value="0"></div>
+<div class="field wide"><div class="muted">Paid course abhi locked rahega. Real checkout aur purchase ke baad unlock payment gateway integration ke baad hi chalega.</div></div>
 </div>
 <div class="row"><button class="btn" id="saveCourseBtn">Save course</button><button class="btn secondary" id="cancelEditBtn">Cancel</button></div><div class="status" id="editorStatus"></div>
 </div>
@@ -129,16 +135,16 @@ function renderCourses(){
  });
 }
 function editCourse(course){
- editingId=course.id;$("editorTitle").textContent="Edit course";$("courseTitle").value=course.title;$("courseDescription").value=course.description||"";$("courseStatus").value=course.status;$("editorCard").scrollIntoView({behavior:"smooth",block:"center"});setStatus("editorStatus","");
+ editingId=course.id;$("editorTitle").textContent="Edit course";$("courseTitle").value=course.title;$("courseDescription").value=course.description||"";$("courseStatus").value=course.status;$("courseThumbnail").value=course.thumbnail_url||"";$("courseAccess").value=Number(course.is_free)===0?"paid":"free";$("coursePrice").value=course.price_rupees||0;$("courseDiscount").value=course.discount_percent||0;$("courseDuration").value=course.duration_days||0;$("editorCard").scrollIntoView({behavior:"smooth",block:"center"});setStatus("editorStatus","");
 }
-function resetEditor(){editingId=null;$("editorTitle").textContent="Create a course";$("courseTitle").value="";$("courseDescription").value="";$("courseStatus").value="draft";setStatus("editorStatus","")}
+function resetEditor(){editingId=null;$("editorTitle").textContent="Create a course";$("courseTitle").value="";$("courseDescription").value="";$("courseStatus").value="draft";$("courseThumbnail").value="";$("courseAccess").value="free";$("coursePrice").value="0";$("courseDiscount").value="0";$("courseDuration").value="0";setStatus("editorStatus","")}
 async function saveCourse(){
- const title=$("courseTitle").value.trim(),description=$("courseDescription").value.trim(),status=$("courseStatus").value;
+ const title=$("courseTitle").value.trim(),description=$("courseDescription").value.trim(),status=$("courseStatus").value;\n const isFree=$("courseAccess").value==="free",priceRupees=Number($("coursePrice").value)||0,thumbnailUrl=$("courseThumbnail").value.trim(),discountPercent=Number($("courseDiscount").value)||0,durationDays=Number($("courseDuration").value)||0;\n if(!isFree&&priceRupees<1){setStatus("editorStatus","Paid course ke liye price ₹1 ya usse zyada rakhein.","error");return;}\n if(thumbnailUrl&&!/^https:\\/\\//i.test(thumbnailUrl)){setStatus("editorStatus","Thumbnail URL HTTPS hona chahiye.","error");return;}
  if(title.length<2){setStatus("editorStatus","Course title must contain at least 2 characters.","error");return}
  $("saveCourseBtn").disabled=true;setStatus("editorStatus","Saving to Cloudflare...");
  try{
-  if(editingId){await api("/v1/admin/courses/"+editingId,{method:"PATCH",body:JSON.stringify({title,description,status})})}
-  else{const data=await api("/v1/admin/courses",{method:"POST",body:JSON.stringify({title,description})});if(status!=="draft")await api("/v1/admin/courses/"+data.course.id,{method:"PATCH",body:JSON.stringify({status})})}
+  if(editingId){await api("/v1/admin/courses/"+editingId,{method:"PATCH",body:JSON.stringify({title,description,status,isFree,priceRupees,thumbnailUrl,discountPercent,durationDays})})}
+  else{const data=await api("/v1/admin/courses",{method:"POST",body:JSON.stringify({title,description,isFree,priceRupees,thumbnailUrl,discountPercent,durationDays})});if(status!=="draft")await api("/v1/admin/courses/"+data.course.id,{method:"PATCH",body:JSON.stringify({status})})}
   resetEditor();await loadCourses();setStatus("editorStatus","Saved successfully.","ok");
  }catch(error){setStatus("editorStatus",error.message,"error")}
  finally{$("saveCourseBtn").disabled=false}

@@ -374,7 +374,8 @@ private fun ModuleListScreen(title: String, subtitle: String, onModuleClick: (St
         Text(title, color = White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
         Text(subtitle, color = Muted, modifier = Modifier.padding(top = 5.dp, bottom = 18.dp))
         androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(modules) { module ->
+            items(modules.size) { index ->
+                val module = modules[index]
                 Row(
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
                         .background(Panel).clickable { onModuleClick(module) }.padding(15.dp),

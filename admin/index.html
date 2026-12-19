@@ -32,7 +32,7 @@ button,input,textarea,select{font:inherit}.shell{max-width:1500px;margin:auto;pa
 </section>
 
 <section id="appView" class="hidden">
-<div class="admin-layout"><aside class="sidebar"><div class="brand" style="padding:8px 10px">DRS STUDY WORLD</div><div class="side-label">WORKSPACE</div><button class="nav-btn active" data-page="dashboard">▦ Dashboard</button><button class="nav-btn" data-page="courses">◫ Courses</button><button class="nav-btn" data-page="learning">▤ Learning Content</button><div class="side-label">ACADEMIC</div><button class="nav-btn" data-page="questionbank">☷ Question Bank</button><button class="nav-btn" data-page="tests">✓ Tests & Results</button><div class="side-label">MANAGEMENT</div><button class="nav-btn" data-page="students">♙ Students</button><button class="nav-btn" data-page="payments">₹ Payments</button><button class="nav-btn" data-page="reports">▥ Reports</button><button class="nav-btn" data-page="notifications">♧ Notifications</button><div class="side-label">SYSTEM</div><button class="nav-btn" data-page="settings">⚙ Settings & Roles</button></aside><main class="main-content"><div class="bar"><div><div class="eyebrow">CONTROL CENTER</div><div class="title">Admin Overview</div><div class="muted" id="whoami"></div></div><div class="row"><button class="btn secondary" id="refreshBtn">Refresh</button><button class="btn danger" id="logoutBtn">Sign out</button></div></div>
+<div class="admin-layout"><aside class="sidebar"><div class="brand" style="padding:8px 10px">DRS STUDY WORLD</div><div class="side-label">WORKSPACE</div><button class="nav-btn active" data-page="dashboard">▦ Dashboard</button><button class="nav-btn" data-page="courses">◫ Courses</button><button class="nav-btn" data-page="learning">▤ Learning Content</button><button class="nav-btn" data-page="library">▣ Digital Library</button><div class="side-label">ACADEMIC</div><button class="nav-btn" data-page="questionbank">☷ Question Bank</button><button class="nav-btn" data-page="tests">✓ Tests & Results</button><div class="side-label">MANAGEMENT</div><button class="nav-btn" data-page="students">♙ Students</button><button class="nav-btn" data-page="payments">₹ Payments</button><button class="nav-btn" data-page="reports">▥ Reports</button><button class="nav-btn" data-page="notifications">♧ Notifications</button><div class="side-label">SYSTEM</div><button class="nav-btn" data-page="settings">⚙ Settings & Roles</button></aside><main class="main-content"><div class="bar"><div><div class="eyebrow">CONTROL CENTER</div><div class="title">Admin Overview</div><div class="muted" id="whoami"></div></div><div class="row"><button class="btn secondary" id="refreshBtn">Refresh</button><button class="btn danger" id="logoutBtn">Sign out</button></div></div>
 <section class="page active" id="page-dashboard"><div class="page-head"><div><h2>Dashboard overview</h2><p>Live course catalogue summary.</p></div></div><div class="stats"><div class="card"><div class="muted">Total courses</div><div class="stat" id="totalCount">0</div></div><div class="card"><div class="muted">Published</div><div class="stat" id="publishedCount">0</div></div><div class="card"><div class="muted">Draft / Archived</div><div class="stat" id="otherCount">0</div></div></div>
 </section><section class="page" id="page-courses"><div class="page-head"><div><h2>Course Management</h2><p>Create, edit, price and publish courses.</p></div></div><div class="bar"><h2 class="section-title">Course catalogue</h2><button class="btn" id="newCourseBtn">＋ Create course</button></div>
 <div class="card tablewrap"><table class="table"><thead><tr><th>COURSE</th><th>DESCRIPTION</th><th>STATUS</th><th>UPDATE</th></tr></thead><tbody id="courseRows"><tr><td colspan="4" class="empty">Sign in to load courses.</td></tr></tbody></table></div>
@@ -103,6 +103,27 @@ button,input,textarea,select{font:inherit}.shell{max-width:1500px;margin:auto;pa
  </div>
  <div class="field"><label>Publish an existing item</label><div class="row"><select class="input" id="publishKind" style="max-width:180px"><option value="subjects">Subject</option><option value="chapters">Chapter</option><option value="lessons">Lesson</option><option value="resources">Resource</option><option value="tests">Test</option></select><input class="input" id="publishId" placeholder="Item ID"><select class="input" id="publishStatus" style="max-width:160px"><option value="published">Published</option><option value="draft">Draft</option><option value="archived">Archived</option></select><button class="btn secondary" id="publishBtn">Update status</button></div></div>
 </div>
+<section class="page" id="page-library">
+<div class="page-head"><div><h2>Digital Library Manager</h2><p>Books and study resources for the Android bookshelf.</p></div><button class="btn secondary" id="refreshBooksBtn">Refresh books</button></div>
+<div class="card" style="margin-top:16px">
+<div class="eyebrow">EXTERNAL RESOURCE MODE</div><h3 class="section-title">Add a digital book</h3>
+<p class="muted">Book files remain on the external provider. Add a public HTTPS PDF or reading link; DRS stores only metadata and the link.</p>
+<div class="editor">
+<div class="field"><label for="bookTitle">Book title</label><input class="input" id="bookTitle" maxlength="160" placeholder="e.g. Indian Geography"></div>
+<div class="field"><label for="bookAuthor">Author / Publisher</label><input class="input" id="bookAuthor" maxlength="160" placeholder="Author name"></div>
+<div class="field"><label for="bookCategory">Category</label><input class="input" id="bookCategory" maxlength="80" value="General" placeholder="NCERT / Competitive / Notes"></div>
+<div class="field"><label for="bookCourseId">Optional course ID</label><input class="input" id="bookCourseId" placeholder="Leave blank for general library"></div>
+<div class="field wide"><label for="bookDescription">Description</label><textarea class="input" id="bookDescription" maxlength="3000" placeholder="About this book"></textarea></div>
+<div class="field wide"><label for="bookResourceUrl">Book / PDF URL (HTTPS)</label><input class="input" id="bookResourceUrl" type="url" placeholder="https://..."></div>
+<div class="field wide"><label for="bookCoverUrl">Cover image URL (optional, HTTPS)</label><input class="input" id="bookCoverUrl" type="url" placeholder="https://..."></div>
+<div class="field"><label for="bookAccess">Access</label><select class="input" id="bookAccess"><option value="free">Free</option><option value="paid">Restricted</option></select></div>
+<div class="field"><label for="bookSortOrder">Display order</label><input class="input" id="bookSortOrder" type="number" min="0" value="0"></div>
+</div>
+<div class="row"><button class="btn" id="saveBookBtn">Save book as Draft</button><button class="btn secondary" id="clearBookBtn">Clear form</button></div>
+<div class="status" id="bookStatus"></div>
+</div>
+<div class="card tablewrap" style="margin-top:16px"><table class="table"><thead><tr><th>BOOK</th><th>CATEGORY</th><th>STATUS</th><th>ACCESS</th><th>ACTIONS</th></tr></thead><tbody id="bookRows"><tr><td colspan="5" class="empty">Books will load after admin sign-in.</td></tr></tbody></table></div>
+</section>
 <section class="page" id="page-questionbank"><div class="page-head"><div><h2>Question Bank</h2><p>Bulk MCQ import workspace.</p></div></div><div class="card"><h3 class="section-title">Bulk MCQ Import</h3><p class="muted">Bulk import currently lives in Learning Content Studio. Question listing, search, edit and delete APIs are not yet implemented.</p><button class="btn" data-go="learning">Open Learning Content</button></div></section><section class="page" id="page-tests"><div class="page-head"><div><h2>Tests & Results</h2><p>Test setup and student result management.</p></div></div><div class="card"><p class="muted">Test configuration is available while creating a test in Learning Content Studio. Student attempts and result analytics backend are not yet implemented.</p></div></section><section class="page" id="page-students">
 <div class="page-head"><div><h2>Students</h2><p>Invite learners with one-time registration codes.</p></div></div>
 <div class="card">
@@ -352,6 +373,44 @@ async function addQuestion(){
  try{const result=await api("/v1/admin/learning/tests/"+testId+"/questions",{method:"POST",body:JSON.stringify({questionText,options,correctOption,marks,explanation:$("questionExplanation").value.trim()})});setStatus("questionStatus","Question saved. ID: "+result.id,"ok");["questionText","optionA","optionB","optionC","optionD","questionExplanation"].forEach(id=>$(id).value="");}
  catch(e){setStatus("questionStatus",e.message,"error")}finally{$("addQuestionBtn").disabled=false}
 }
+let books=[];
+async function loadBooks(){
+ setStatus("bookStatus","Loading library books...");
+ try{
+  const data=await api("/v1/admin/library/books");books=data.books||[];renderBooks();setStatus("bookStatus",books.length+" book record(s) loaded.","ok");
+ }catch(e){setStatus("bookStatus",e.message,"error")}
+}
+function renderBooks(){
+ const tbody=$("bookRows");tbody.replaceChildren();
+ if(!books.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.className="empty";td.textContent="No books added yet.";tr.append(td);tbody.append(tr);return;}
+ books.forEach(book=>{
+  const tr=document.createElement("tr");
+  const title=document.createElement("td");title.textContent=book.title+(book.author?" • "+book.author:"");
+  const category=document.createElement("td");category.textContent=book.category||"General";
+  const status=document.createElement("td");const tag=document.createElement("span");tag.className="tag "+(book.status==="draft"?"draft":book.status==="archived"?"archived":"");tag.textContent=book.status;status.append(tag);
+  const access=document.createElement("td");access.textContent=Number(book.is_free)===1?"Free":"Restricted";
+  const actions=document.createElement("td");
+  ["published","draft","archived"].forEach(next=>{
+   const btn=document.createElement("button");btn.className="btn secondary";btn.style.margin="2px";btn.textContent=next==="published"?"Publish":next==="draft"?"Hide":"Archive";
+   btn.addEventListener("click",async()=>{btn.disabled=true;try{await api("/v1/admin/library/books/"+book.id,{method:"PATCH",body:JSON.stringify({status:next})});await loadBooks();}catch(e){setStatus("bookStatus",e.message,"error")}finally{btn.disabled=false}});
+   actions.append(btn);
+  });
+  tr.append(title,category,status,access,actions);tbody.append(tr);
+ });
+}
+async function saveBook(){
+ const title=$("bookTitle").value.trim(),resourceUrl=$("bookResourceUrl").value.trim(),coverUrl=$("bookCoverUrl").value.trim();
+ if(title.length<2||!/^https:\/\//i.test(resourceUrl)){setStatus("bookStatus","Book title aur valid HTTPS resource URL required hai.","error");return;}
+ if(coverUrl&&!/^https:\/\//i.test(coverUrl)){setStatus("bookStatus","Cover URL HTTPS hona chahiye.","error");return;}
+ const payload={title,author:$("bookAuthor").value.trim(),category:$("bookCategory").value.trim()||"General",description:$("bookDescription").value.trim(),resourceUrl,coverUrl,courseId:$("bookCourseId").value.trim(),isFree:$("bookAccess").value==="free",sortOrder:Number($("bookSortOrder").value)||0};
+ $("saveBookBtn").disabled=true;setStatus("bookStatus","Saving book metadata...");
+ try{await api("/v1/admin/library/books",{method:"POST",body:JSON.stringify(payload)});["bookTitle","bookAuthor","bookDescription","bookResourceUrl","bookCoverUrl","bookCourseId"].forEach(id=>$(id).value="");$("bookCategory").value="General";$("bookAccess").value="free";$("bookSortOrder").value="0";await loadBooks();setStatus("bookStatus","Book saved as Draft. Publish it to show in Android Library.","ok");}
+ catch(e){setStatus("bookStatus",e.message,"error")}
+ finally{$("saveBookBtn").disabled=false}
+}
+$("saveBookBtn").addEventListener("click",saveBook);
+$("clearBookBtn").addEventListener("click",()=>{["bookTitle","bookAuthor","bookDescription","bookResourceUrl","bookCoverUrl","bookCourseId"].forEach(id=>$(id).value="");$("bookCategory").value="General";$("bookAccess").value="free";$("bookSortOrder").value="0";setStatus("bookStatus","")});
+$("refreshBooksBtn").addEventListener("click",loadBooks);
 let parsedBulkQuestions=[];
 function parseBulkQuestions(){
  const raw=$("bulkQuestions").value.trim();
@@ -386,7 +445,7 @@ $("importBulkBtn").addEventListener("click",async()=>{
 });
 $("addQuestionBtn").addEventListener("click",addQuestion);
 $("publishBtn").addEventListener("click",publishContent);syncContentFields();
-document.querySelectorAll(".nav-btn").forEach(btn=>btn.addEventListener("click",()=>showPage(btn.dataset.page)));document.querySelectorAll("[data-go]").forEach(btn=>btn.addEventListener("click",()=>showPage(btn.dataset.go)));function showPage(name){if(name==="students"&&accessToken)loadStudents(1);document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.page===name));const target=$("page-"+name);if(target)target.classList.add("active");}
+document.querySelectorAll(".nav-btn").forEach(btn=>btn.addEventListener("click",()=>showPage(btn.dataset.page)));document.querySelectorAll("[data-go]").forEach(btn=>btn.addEventListener("click",()=>showPage(btn.dataset.go)));function showPage(name){if(name==="students"&&accessToken)loadStudents(1);if(name==="library"&&accessToken)loadBooks();document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.page===name));const target=$("page-"+name);if(target)target.classList.add("active");}
 $("logoutBtn").addEventListener("click", async function(){ if(refreshToken){ await fetch(apiBase+"/v1/auth/logout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({refreshToken:refreshToken})}).catch(function(){}); } accessToken=""; refreshToken=""; currentUser=null; courses=[]; $("appView").classList.add("hidden"); $("loginView").classList.remove("hidden"); setConnected(false); setStatus("loginStatus","Signed out."); });
 </script>
 </body></html>

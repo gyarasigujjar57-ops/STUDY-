@@ -124,7 +124,8 @@ fun RemoteCoursesScreen() {
             items(courses, key = { it.id }) { course ->
                 Card(modifier = Modifier.clickable(enabled = course.isFree) { selectedCourse = course }, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF101F33))) {
                     Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                        Text(course.title, color = Color(0xFFF4F7FC), fontSize = 16.sp)\n                        Text(if (course.isFree) "FREE • Open access" else "LOCKED • ₹" + course.priceRupees + (if (course.discountPercent > 0) " • " + course.discountPercent + "% off" else ""), color = if (course.isFree) Color(0xFF83E0BB) else Color(0xFFE8C36A), fontSize = 12.sp)
+                        Text(course.title, color = Color(0xFFF4F7FC), fontSize = 16.sp)
+                        Text(if (course.isFree) "FREE • Open access" else "LOCKED • ₹" + course.priceRupees + (if (course.discountPercent > 0) " • " + course.discountPercent + "% off" else ""), color = if (course.isFree) Color(0xFF83E0BB) else Color(0xFFE8C36A), fontSize = 12.sp)
                         Spacer(Modifier.height(5.dp))
                         Text(
                             course.description.ifBlank { "Course details Admin Panel se add honge." },

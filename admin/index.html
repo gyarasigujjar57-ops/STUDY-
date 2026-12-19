@@ -102,7 +102,24 @@ button,input,textarea,select{font:inherit}.shell{max-width:1500px;margin:auto;pa
  </div>
  <div class="field"><label>Publish an existing item</label><div class="row"><select class="input" id="publishKind" style="max-width:180px"><option value="subjects">Subject</option><option value="chapters">Chapter</option><option value="lessons">Lesson</option><option value="resources">Resource</option><option value="tests">Test</option></select><input class="input" id="publishId" placeholder="Item ID"><select class="input" id="publishStatus" style="max-width:160px"><option value="published">Published</option><option value="draft">Draft</option><option value="archived">Archived</option></select><button class="btn secondary" id="publishBtn">Update status</button></div></div>
 </div>
-<section class="page" id="page-questionbank"><div class="page-head"><div><h2>Question Bank</h2><p>Bulk MCQ import workspace.</p></div></div><div class="card"><h3 class="section-title">Bulk MCQ Import</h3><p class="muted">Bulk import currently lives in Learning Content Studio. Question listing, search, edit and delete APIs are not yet implemented.</p><button class="btn" data-go="learning">Open Learning Content</button></div></section><section class="page" id="page-tests"><div class="page-head"><div><h2>Tests & Results</h2><p>Test setup and student result management.</p></div></div><div class="card"><p class="muted">Test configuration is available while creating a test in Learning Content Studio. Student attempts and result analytics backend are not yet implemented.</p></div></section><section class="page" id="page-students"><div class="page-head"><div><h2>Students</h2><p>Accounts, enrolment and activity.</p></div></div><div class="card"><p class="muted">Student directory and account-management APIs are not yet implemented.</p></div></section><section class="page" id="page-payments"><div class="page-head"><div><h2>Payments</h2><p>Orders and purchase verification.</p></div></div><div class="card"><p class="muted">Pricing fields exist, but checkout, payment verification and automatic course unlock are not yet implemented.</p></div></section><section class="page" id="page-reports"><div class="page-head"><div><h2>Reports</h2><p>Academic and platform analytics.</p></div></div><div class="card"><p class="muted">Student, test and revenue reports require backend APIs that are not yet implemented.</p></div></section><section class="page" id="page-notifications"><div class="page-head"><div><h2>Notifications</h2><p>Announcements to students.</p></div></div><div class="card"><p class="muted">Announcement and push-notification services are not yet implemented.</p></div></section><section class="page" id="page-settings"><div class="page-head"><div><h2>Settings & Roles</h2><p>Security and admin permissions.</p></div></div><div class="card"><p class="muted">Login checks Owner/Admin role. Granular teacher/editor role management is not yet implemented.</p></div></section><div class="status" id="appStatus"></div>
+<section class="page" id="page-questionbank"><div class="page-head"><div><h2>Question Bank</h2><p>Bulk MCQ import workspace.</p></div></div><div class="card"><h3 class="section-title">Bulk MCQ Import</h3><p class="muted">Bulk import currently lives in Learning Content Studio. Question listing, search, edit and delete APIs are not yet implemented.</p><button class="btn" data-go="learning">Open Learning Content</button></div></section><section class="page" id="page-tests"><div class="page-head"><div><h2>Tests & Results</h2><p>Test setup and student result management.</p></div></div><div class="card"><p class="muted">Test configuration is available while creating a test in Learning Content Studio. Student attempts and result analytics backend are not yet implemented.</p></div></section><section class="page" id="page-students">
+<div class="page-head"><div><h2>Students</h2><p>Invite learners with one-time registration codes.</p></div></div>
+<div class="card">
+<div class="eyebrow">SECURE STUDENT INVITATION</div><h3 class="section-title">Create student invitation</h3>
+<p class="muted">Invitation code sirf ek baar use hoga aur 24 ghante mein expire hoga. Is code ko intended student ko private channel se bhejein. Email automatic send abhi enabled nahi hai.</p>
+<div class="editor">
+<div class="field"><label for="inviteStudentName">Student display name</label><input class="input" id="inviteStudentName" maxlength="80" autocomplete="off" placeholder="Student name"></div>
+<div class="field"><label for="inviteStudentEmail">Student email</label><input class="input" id="inviteStudentEmail" type="email" autocomplete="off" placeholder="student@example.com"></div>
+</div>
+<button class="btn" id="createStudentInviteBtn">＋ Create one-time invitation</button>
+<div class="status" id="studentInviteStatus"></div>
+<div id="studentInviteResult" class="hidden" style="margin-top:16px;border:1px solid var(--line);background:#091626;border-radius:12px;padding:14px">
+<div class="eyebrow">PRIVATE INVITATION CODE — COPY NOW</div>
+<textarea class="input" id="studentInviteToken" readonly rows="3" style="margin-top:10px"></textarea>
+<div class="row" style="margin-top:10px"><button class="btn secondary" id="copyStudentInviteBtn">Copy invitation code</button><span class="muted" id="studentInviteExpiry"></span></div>
+<p class="muted" style="font-size:11px;margin-top:10px">Token ka hash hi database mein store hota hai. Code dobara display nahi kiya jayega; ise safe rakhein.</p>
+</div>
+</div></section><section class="page" id="page-payments"><div class="page-head"><div><h2>Payments</h2><p>Orders and purchase verification.</p></div></div><div class="card"><p class="muted">Pricing fields exist, but checkout, payment verification and automatic course unlock are not yet implemented.</p></div></section><section class="page" id="page-reports"><div class="page-head"><div><h2>Reports</h2><p>Academic and platform analytics.</p></div></div><div class="card"><p class="muted">Student, test and revenue reports require backend APIs that are not yet implemented.</p></div></section><section class="page" id="page-notifications"><div class="page-head"><div><h2>Notifications</h2><p>Announcements to students.</p></div></div><div class="card"><p class="muted">Announcement and push-notification services are not yet implemented.</p></div></section><section class="page" id="page-settings"><div class="page-head"><div><h2>Settings & Roles</h2><p>Security and admin permissions.</p></div></div><div class="card"><p class="muted">Login checks Owner/Admin role. Granular teacher/editor role management is not yet implemented.</p></div></section><div class="status" id="appStatus"></div>
 </main></div>
 </section>
 </div>
@@ -128,6 +145,27 @@ async function api(path,options={},allowRefresh=true){
  if(!response.ok)throw new Error(data.message||data.error||("HTTP "+response.status));
  return data;
 }
+async function createStudentInvitation(){
+ const name=$("inviteStudentName").value.trim(),email=$("inviteStudentEmail").value.trim();
+ if(name.length<2||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){setStatus("studentInviteStatus","Valid student name aur email required hai.","error");return}
+ $("createStudentInviteBtn").disabled=true;setStatus("studentInviteStatus","Secure invitation create ho raha hai...");
+ $("studentInviteResult").classList.add("hidden");
+ try{
+  const result=await api("/v1/admin/students/invitations",{method:"POST",body:JSON.stringify({displayName:name,email})});
+  $("studentInviteToken").value=result.invitationToken;
+  $("studentInviteExpiry").textContent="Expires: "+new Date(result.expiresAt*1000).toLocaleString();
+  $("studentInviteResult").classList.remove("hidden");
+  setStatus("studentInviteStatus","Invitation created. Code ko abhi copy karke student ko privately bhejein.","ok");
+  $("inviteStudentName").value="";$("inviteStudentEmail").value="";
+ }catch(error){setStatus("studentInviteStatus",error.message,"error")}
+ finally{$("createStudentInviteBtn").disabled=false}
+}
+$("createStudentInviteBtn").addEventListener("click",createStudentInvitation);
+$("copyStudentInviteBtn").addEventListener("click",async()=>{
+ const value=$("studentInviteToken").value;
+ try{await navigator.clipboard.writeText(value);setStatus("studentInviteStatus","Invitation code copied.","ok")}
+ catch{ $("studentInviteToken").focus();$("studentInviteToken").select();setStatus("studentInviteStatus","Code select kar diya hai; Copy command use karein.","")}
+});
 async function login(){
  apiBase=$("apiUrl").value.trim().replace(/\/$/,"");
  if(!apiBase.startsWith("https://")){setStatus("loginStatus","Enter a valid HTTPS Worker URL.","error");return}

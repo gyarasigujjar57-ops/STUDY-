@@ -162,6 +162,7 @@ private fun StudyWorldApp() {
     } else if (activeSession == null) {
         LoginScreen(onAuthenticated = { store.save(it); activeSession = it })
     } else {
+    val session = activeSession ?: return
     var selectedTab by remember { mutableStateOf("Home") }
     var selectedModule by remember { mutableStateOf<StudyModule?>(null) }
 
@@ -214,7 +215,7 @@ private fun StudyWorldApp() {
                     ModuleDetailScreen(module = module, onBack = { selectedModule = null })
                 } else {
                     when (selectedTab) {
-                        "Home" -> HomeDashboard(userName = activeSession.user.displayName, onModuleClick = { selectedModule = it })
+                        "Home" -> HomeDashboard(userName = session.user.displayName, onModuleClick = { selectedModule = it })
                         "Courses" -> RemoteCoursesScreen()
                         "Saved" -> SimpleInfoScreen(
                             title = "Your Saved Space",

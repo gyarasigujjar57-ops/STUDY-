@@ -1,0 +1,29 @@
+name: Test Engine API Smoke Tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "backend/src/**"
+      - "backend/tests/**"
+      - ".github/workflows/test-engine-smoke.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  api-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify deployed Test Engine API and auth boundaries
+        env:
+          STUDY_API_BASE_URL: https://drs-study-world-api.gyarasigujjar57.workers.dev
+        run: node --test backend/tests/test-engine-smoke.test.mjs

@@ -56,12 +56,13 @@ button,input,textarea,select{font:inherit}.shell{max-width:1500px;margin:auto;pa
 </section><section class="page" id="page-learning"><div class="page-head"><div><h2>Learning Content Studio</h2><p>Subjects, chapters, lessons, notes and tests.</p></div></div><div class="card" style="margin-top:18px">
  <div class="eyebrow">CURRICULUM BUILDER</div><h2 class="section-title">Subjects • Chapters • Lessons • Notes • Tests</h2>
  <p class="muted">Har item pehle Draft save hoga. Publish karne ke baad hi student app ke public curriculum API me aayega.</p>
+  <div class="card" style="border:1px solid #3b8068;background:rgba(32,105,78,.12);padding:14px;margin:12px 0"><strong>₹0 External-Link Mode</strong><p class="muted" style="margin:6px 0 0">Video, PDF aur notes yahan upload nahi hote. Sirf HTTPS link save hota hai; isse DRS Cloud storage use nahi hoti. Video ke liye YouTube link aur PDF ke liye direct, publicly accessible PDF link dein. Provider ki apni limits/availability lagu rahegi.</p></div>
  <div class="editor">
   <div class="field"><label>Content type</label><select class="input" id="contentKind"><option value="subjects">Subject</option><option value="chapters">Chapter</option><option value="lessons">Recorded video lesson</option><option value="resources">Notes / PDF / Link</option><option value="tests">Test</option></select></div>
   <div class="field"><label>Parent ID</label><input class="input" id="contentParent" placeholder="Course / Subject / Chapter ID"></div>
   <div class="field wide"><label>Title</label><input class="input" id="contentTitle" maxlength="160" placeholder="Content title"></div>
   <div class="field wide"><label>Description</label><textarea class="input" id="contentDescription" maxlength="3000" placeholder="Optional details"></textarea></div>
-  <div class="field" id="contentUrlWrap"><label id="contentUrlLabel">Video / Resource HTTPS URL</label><input class="input" id="contentUrl" placeholder="https://..."></div>
+  <div class="field" id="contentUrlWrap"><label id="contentUrlLabel">External video / file URL (HTTPS only)</label><input class="input" id="contentUrl" type="url" inputmode="url" placeholder="https://..."><div class="muted" id="contentUrlHelp">External link only — no file upload and no DRS Cloud storage consumption.</div></div>
   <div class="field" id="contentTypeWrap"><label>Resource type</label><select class="input" id="resourceType"><option value="note">Note</option><option value="pdf">PDF</option><option value="link">External link</option></select></div>
   <div class="field"><label>Sort order</label><input class="input" id="contentOrder" type="number" min="0" value="0"></div>
   <div class="field" id="durationWrap"><label>Duration (seconds for lesson / minutes for test)</label><input class="input" id="contentDuration" type="number" min="0" value="0"></div>
@@ -314,7 +315,9 @@ function syncContentFields(){
  $("durationWrap").classList.toggle("hidden",k!=="lessons"&&k!=="tests");
  $("marksWrap").classList.toggle("hidden",k!=="tests");
  ["testAccessWrap","testPriceWrap","negativeWrap","passWrap","attemptWrap","shuffleWrap","autoSubmitWrap","availableFromWrap","availableUntilWrap"].forEach(id=>$(id).classList.toggle("hidden",k!=="tests"));
- $("contentUrlLabel").textContent=k==="lessons"?"Video HTTPS URL":"Resource HTTPS URL";
+ $("contentUrlLabel").textContent=k==="lessons"?"External video URL (HTTPS only)":"External PDF / notes URL (HTTPS only)";
+  $("contentUrl").placeholder=k==="lessons"?"https://www.youtube.com/watch?v=...":"https://.../notes.pdf";
+  $("contentUrlHelp").textContent=k==="lessons"?"YouTube or another HTTPS streaming URL. The video stays on its provider.":"Use a direct, publicly accessible PDF or notes URL. The file stays on its provider.";
  $("contentParent").placeholder=k==="subjects"?"Course ID":k==="chapters"?"Subject ID":"Chapter ID";
 }
 async function saveContent(){
@@ -324,8 +327,8 @@ async function saveContent(){
  if(kind==="subjects")payload.courseId=parent;
  if(kind==="chapters")payload.subjectId=parent;
  if(["lessons","resources","tests"].includes(kind))payload.chapterId=parent;
- if(kind==="lessons"){payload.videoUrl=$("contentUrl").value.trim();payload.durationSeconds=Number($("contentDuration").value)||0}
- if(kind==="resources"){payload.resourceType=$("resourceType").value;payload.resourceUrl=$("contentUrl").value.trim()}
+ if(kind==="lessons"){payload.videoUrl=$("contentUrl").value.trim();payload.durationSeconds=Number($("contentDuration").value)||0;if(!payload.videoUrl){setStatus("contentStatus","External HTTPS video URL required hai. File upload is mode me available nahi hai.","error");return;}}
+ if(kind==="resources"){payload.resourceType=$("resourceType").value;payload.resourceUrl=$("contentUrl").value.trim();if(!payload.resourceUrl){setStatus("contentStatus","External HTTPS PDF / notes URL required hai. File upload is mode me available nahi hai.","error");return;}}
  if(kind==="tests"){payload.durationMinutes=Number($("contentDuration").value)||0;payload.totalMarks=Number($("contentMarks").value)||0;payload.isFree=$("testAccess").value==="free";payload.priceRupees=Number($("testPrice").value)||0;payload.negativeMarking=Number($("negativeMarking").value)||0;payload.passMarks=Number($("passMarks").value)||0;payload.maxAttempts=Number($("maxAttempts").value)||1;payload.shuffleQuestions=$("shuffleQuestions").value==="1";payload.autoSubmit=$("autoSubmit").value==="1";payload.availableFrom=$("availableFrom").value||null;payload.availableUntil=$("availableUntil").value||null;if(!payload.isFree&&payload.priceRupees<1){setStatus("contentStatus","Paid test ke liye price ₹1 ya usse zyada rakhein.","error");return;}}
  $("saveContentBtn").disabled=true;setStatus("contentStatus","Saving draft...");
  try{const result=await api("/v1/admin/learning/"+kind,{method:"POST",body:JSON.stringify(payload)});$("publishKind").value=kind;$("publishId").value=result.id;if(kind==="tests")$("questionTestId").value=result.id;setStatus("contentStatus","Draft saved. Item ID: "+result.id+" — publish karne ke liye neeche status update karein.","ok")}

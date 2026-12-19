@@ -282,7 +282,7 @@ async function handle(request, env) {
     if (!adminOnly(session)) return json({error:"FORBIDDEN"}, session ? 403 : 401);
     const data=await body(request), title=text(data.title,120), description=text(data.description,1000);
     const day=Number(data.dayOfWeek), start=text(data.startTime,5), end=text(data.endTime,5), courseId=text(data.courseId,64);
-    const timePattern=/^(?:[01]\\d|2[0-3]):[0-5]\\d$/;
+    const timePattern=/^(?:[01]\d|2[0-3]):[0-5]\d$/;
     if(title.length<3 || !Number.isInteger(day) || day<1 || day>7 || !timePattern.test(start) || !timePattern.test(end) || start>=end) return json({error:"INVALID_TIMETABLE_ENTRY"},400);
     if(courseId && !await env.DB.prepare("SELECT id FROM courses WHERE id=?").bind(courseId).first()) return json({error:"COURSE_NOT_FOUND"},404);
     const id=crypto.randomUUID(), now=Math.floor(Date.now()/1000);
@@ -292,7 +292,7 @@ async function handle(request, env) {
       .bind(crypto.randomUUID(),session.user_id,"timetable.create","timetable_entry",id,now).run();
     return json({ok:true,id},201);
   }
-  const timetableDelete=path.match(/^\\/v1\\/admin\\/timetable\\/([a-f0-9-]+)$/i);
+  const timetableDelete=path.match(/^\/v1\/admin\/timetable\/([a-f0-9-]+)$/i);
   if (timetableDelete && method==="DELETE") {
     if (!adminOnly(session)) return json({error:"FORBIDDEN"}, session ? 403 : 401);
     const result=await env.DB.prepare("DELETE FROM timetable_entries WHERE id=?").bind(timetableDelete[1]).run();

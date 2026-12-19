@@ -46,6 +46,25 @@ button,input,textarea,select{font:inherit}.shell{max-width:1200px;margin:auto;pa
 </div>
 <div class="row"><button class="btn" id="saveCourseBtn">Save course</button><button class="btn secondary" id="cancelEditBtn">Cancel</button></div><div class="status" id="editorStatus"></div>
 </div>
+
+<div class="card" style="margin-top:18px">
+ <div class="eyebrow">CURRICULUM BUILDER</div><h2 class="section-title">Subjects • Chapters • Lessons • Notes • Tests</h2>
+ <p class="muted">Har item pehle Draft save hoga. Publish karne ke baad hi student app ke public curriculum API me aayega.</p>
+ <div class="editor">
+  <div class="field"><label>Content type</label><select class="input" id="contentKind"><option value="subjects">Subject</option><option value="chapters">Chapter</option><option value="lessons">Recorded video lesson</option><option value="resources">Notes / PDF / Link</option><option value="tests">Test</option></select></div>
+  <div class="field"><label>Parent ID</label><input class="input" id="contentParent" placeholder="Course / Subject / Chapter ID"></div>
+  <div class="field wide"><label>Title</label><input class="input" id="contentTitle" maxlength="160" placeholder="Content title"></div>
+  <div class="field wide"><label>Description</label><textarea class="input" id="contentDescription" maxlength="3000" placeholder="Optional details"></textarea></div>
+  <div class="field" id="contentUrlWrap"><label id="contentUrlLabel">Video / Resource HTTPS URL</label><input class="input" id="contentUrl" placeholder="https://..."></div>
+  <div class="field" id="contentTypeWrap"><label>Resource type</label><select class="input" id="resourceType"><option value="note">Note</option><option value="pdf">PDF</option><option value="link">External link</option></select></div>
+  <div class="field"><label>Sort order</label><input class="input" id="contentOrder" type="number" min="0" value="0"></div>
+  <div class="field" id="durationWrap"><label>Duration (seconds for lesson / minutes for test)</label><input class="input" id="contentDuration" type="number" min="0" value="0"></div>
+  <div class="field" id="marksWrap"><label>Total marks (tests)</label><input class="input" id="contentMarks" type="number" min="0" value="0"></div>
+ </div>
+ <div class="row"><button class="btn" id="saveContentBtn">Save as Draft</button><button class="btn secondary" id="clearContentBtn">Clear</button></div>
+ <div class="status" id="contentStatus"></div>
+ <div class="field"><label>Publish an existing item</label><div class="row"><select class="input" id="publishKind" style="max-width:180px"><option value="subjects">Subject</option><option value="chapters">Chapter</option><option value="lessons">Lesson</option><option value="resources">Resource</option><option value="tests">Test</option></select><input class="input" id="publishId" placeholder="Item ID"><select class="input" id="publishStatus" style="max-width:160px"><option value="published">Published</option><option value="draft">Draft</option><option value="archived">Archived</option></select><button class="btn secondary" id="publishBtn">Update status</button></div></div>
+</div>
 <div class="status" id="appStatus"></div>
 </section>
 </div>
@@ -147,6 +166,40 @@ $("bootstrapBtn").addEventListener("click",bootstrapOwner);
 $("loginBtn").addEventListener("click",login);$("password").addEventListener("keydown",e=>{if(e.key==="Enter")login()});
 $("refreshBtn").addEventListener("click",loadCourses);$("newCourseBtn").addEventListener("click",()=>{resetEditor();$("editorCard").scrollIntoView({behavior:"smooth",block:"center"})});
 $("saveCourseBtn").addEventListener("click",saveCourse);$("cancelEditBtn").addEventListener("click",resetEditor);
+
+function syncContentFields(){
+ const k=$("contentKind").value;
+ $("contentUrlWrap").classList.toggle("hidden",!(k==="lessons"||k==="resources"));
+ $("contentTypeWrap").classList.toggle("hidden",k!=="resources");
+ $("durationWrap").classList.toggle("hidden",k!=="lessons"&&k!=="tests");
+ $("marksWrap").classList.toggle("hidden",k!=="tests");
+ $("contentUrlLabel").textContent=k==="lessons"?"Video HTTPS URL":"Resource HTTPS URL";
+ $("contentParent").placeholder=k==="subjects"?"Course ID":k==="chapters"?"Subject ID":"Chapter ID";
+}
+async function saveContent(){
+ const kind=$("contentKind").value,parent=$("contentParent").value.trim(),title=$("contentTitle").value.trim();
+ if(!parent||title.length<2){setStatus("contentStatus","Parent ID aur 2+ character title required hai.","error");return}
+ const payload={title,description:$("contentDescription").value.trim(),sortOrder:Number($("contentOrder").value)||0};
+ if(kind==="subjects")payload.courseId=parent;
+ if(kind==="chapters")payload.subjectId=parent;
+ if(["lessons","resources","tests"].includes(kind))payload.chapterId=parent;
+ if(kind==="lessons"){payload.videoUrl=$("contentUrl").value.trim();payload.durationSeconds=Number($("contentDuration").value)||0}
+ if(kind==="resources"){payload.resourceType=$("resourceType").value;payload.resourceUrl=$("contentUrl").value.trim()}
+ if(kind==="tests"){payload.durationMinutes=Number($("contentDuration").value)||0;payload.totalMarks=Number($("contentMarks").value)||0}
+ $("saveContentBtn").disabled=true;setStatus("contentStatus","Saving draft...");
+ try{const result=await api("/v1/admin/learning/"+kind,{method:"POST",body:JSON.stringify(payload)});$("publishKind").value=kind;$("publishId").value=result.id;setStatus("contentStatus","Draft saved. Item ID: "+result.id+" — publish karne ke liye neeche status update karein.","ok")}
+ catch(e){setStatus("contentStatus",e.message,"error")}finally{$("saveContentBtn").disabled=false}
+}
+async function publishContent(){
+ const kind=$("publishKind").value,id=$("publishId").value.trim(),status=$("publishStatus").value;
+ if(!id){setStatus("contentStatus","Item ID required hai.","error");return}
+ try{await api("/v1/admin/learning/"+kind+"/"+id,{method:"PATCH",body:JSON.stringify({status})});setStatus("contentStatus","Status updated: "+status,"ok")}
+ catch(e){setStatus("contentStatus",e.message,"error")}
+}
+$("contentKind").addEventListener("change",syncContentFields);
+$("saveContentBtn").addEventListener("click",saveContent);
+$("clearContentBtn").addEventListener("click",()=>{["contentParent","contentTitle","contentDescription","contentUrl"].forEach(id=>$(id).value="");$("contentOrder").value="0";$("contentDuration").value="0";$("contentMarks").value="0";setStatus("contentStatus","")});
+$("publishBtn").addEventListener("click",publishContent);syncContentFields();
 $("logoutBtn").addEventListener("click", async function(){ if(refreshToken){ await fetch(apiBase+"/v1/auth/logout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({refreshToken:refreshToken})}).catch(function(){}); } accessToken=""; refreshToken=""; currentUser=null; courses=[]; $("appView").classList.add("hidden"); $("loginView").classList.remove("hidden"); setConnected(false); setStatus("loginStatus","Signed out."); });
 </script>
 </body></html>

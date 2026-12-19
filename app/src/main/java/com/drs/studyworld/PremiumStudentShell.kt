@@ -155,24 +155,12 @@ fun PremiumStudentShell(session: AuthSession, onSignOut: () -> Unit) {
                             userName = session.user.displayName,
                             searchText = searchText,
                             onSearchChange = { searchText = it },
-                            onFeatureClick = { openedFeature = it },
+                            onFeatureClick = { feature -> area = feature.area; openedFeature = null },
                             onAreaClick = { area = it }
                         )
                         MainArea.LEARN -> RemoteCoursesScreen(accessToken = session.accessToken)
-                        MainArea.TESTS -> FeatureHub(
-                            title = "Test Center",
-                            subtitle = "Practice and evaluate your preparation.",
-                            features = learningFeatures.filter { it.area == MainArea.TESTS },
-                            emptyMessage = "Published tests will appear here after they are added from the Admin Panel.",
-                            onFeatureClick = { openedFeature = it }
-                        )
-                        MainArea.LIBRARY -> FeatureHub(
-                            title = "Digital Library",
-                            subtitle = "Books, notes and study resources in one place.",
-                            features = learningFeatures.filter { it.area == MainArea.LIBRARY },
-                            emptyMessage = "Published books and notes will appear here after the Admin Panel is connected to this section.",
-                            onFeatureClick = { openedFeature = it }
-                        )
+                        MainArea.TESTS -> TestCenterScreen(accessToken = session.accessToken)
+                        MainArea.LIBRARY -> DigitalLibraryScreen(accessToken = session.accessToken)
                         MainArea.PROFILE -> PremiumProfile(session = session, onSignOut = onSignOut)
                     }
                 }

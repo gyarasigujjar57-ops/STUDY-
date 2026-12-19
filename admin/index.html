@@ -168,7 +168,7 @@ async function loadStudents(page=studentPage){
  try{
   const data=await api("/v1/admin/students?page="+studentPage+"&pageSize=25&q="+encodeURIComponent(studentQuery));
   studentTotal=data.total||0;const tbody=$("studentRows");tbody.replaceChildren();
-  if(!data.students?.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.className="empty";td.textContent="No registered students found.";tr.append(td);tbody.append(tr);}
+  if(!data.students?.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=6;td.className="empty";td.textContent="No registered students found.";tr.append(td);tbody.append(tr);}
   (data.students||[]).forEach(student=>{
    const tr=document.createElement("tr");
    const name=document.createElement("td");name.textContent=student.display_name;

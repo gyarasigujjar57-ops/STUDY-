@@ -162,76 +162,13 @@ private fun StudyWorldApp() {
     } else if (activeSession == null) {
         LoginScreen(onAuthenticated = { store.save(it); activeSession = it })
     } else {
-    val session = activeSession ?: return
-    var selectedTab by remember { mutableStateOf("Home") }
-    var selectedModule by remember { mutableStateOf<StudyModule?>(null) }
-
-    Scaffold(
-        containerColor = Night,
-        bottomBar = {
-            NavigationBar(
-                containerColor = Color(0xFF0B192A),
-                contentColor = White
-            ) {
-                val destinations = listOf(
-                    BottomDestination("Home", Icons.Rounded.Home),
-                    BottomDestination("Courses", Icons.Rounded.School),
-                    BottomDestination("Saved", Icons.Rounded.Bookmark),
-                    BottomDestination("Profile", Icons.Rounded.Person)
-                )
-                destinations.forEach { destination ->
-                    NavigationBarItem(
-                        selected = selectedTab == destination.label && selectedModule == null,
-                        onClick = {
-                            selectedTab = destination.label
-                            selectedModule = null
-                        },
-                        icon = { Icon(destination.icon, contentDescription = destination.label) },
-                        label = { Text(destination.label, fontSize = 11.sp) }
-                    )
-                }
-            }
-        }
-    ) { padding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0xFF0B1B30), Night, Color(0xFF07101B))
-                    )
-                )
-        ) {
-            AnimatedContent(
-                targetState = selectedModule,
-                transitionSpec = {
-                    (fadeIn(tween(220)) + slideInHorizontally(tween(260)) { it / 12 }) togetherWith
-                        (fadeOut(tween(160)) + slideOutHorizontally(tween(200)) { -it / 12 })
-                },
-                label = "screen-transition"
-            ) { module ->
-                if (module != null) {
-                    ModuleDetailScreen(module = module, onBack = { selectedModule = null })
-                } else {
-                    when (selectedTab) {
-                        "Home" -> HomeDashboard(userName = session.user.displayName, onModuleClick = { selectedModule = it })
-                        "Courses" -> RemoteCoursesScreen(accessToken = session.accessToken)
-                        "Saved" -> SimpleInfoScreen(
-                            title = "Your Saved Space",
-                            subtitle = "Bookmarks and saved lessons will appear here when content is connected."
-                        )
-                        else -> ProfileScreen(onSignedOut = { store.clear(); activeSession = null })
-                    }
-                }
-            }
-        }
+        val session = activeSession ?: return
+        PremiumStudentShell(
+            session = session,
+            onSignOut = { store.clear(); activeSession = null }
+        )
     }
-    }
-}
-
-@Composable
-private fun HomeDashboard(userName: String, onModuleClick: (StudyModule) -> Unit) {
+}rd(userName: String, onModuleClick: (StudyModule) -> Unit) {
     val infinite = rememberInfiniteTransition(label = "hero-glow")
     val glow by infinite.animateFloat(
         initialValue = 0.35f,

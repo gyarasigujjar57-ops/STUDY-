@@ -32,7 +32,7 @@ button,input,textarea,select{font:inherit}.shell{max-width:1500px;margin:auto;pa
 </section>
 
 <section id="appView" class="hidden">
-<div class="admin-layout"><aside class="sidebar"><div class="brand" style="padding:8px 10px">DRS STUDY WORLD</div><div class="side-label">WORKSPACE</div><button class="nav-btn active" data-page="dashboard">▦ Dashboard</button><button class="nav-btn" data-page="courses">◫ Courses</button><button class="nav-btn" data-page="learning">▤ Learning Content</button><button class="nav-btn" data-page="library">▣ Digital Library</button><div class="side-label">ACADEMIC</div><button class="nav-btn" data-page="questionbank">☷ Question Bank</button><button class="nav-btn" data-page="tests">✓ Tests & Results</button><div class="side-label">MANAGEMENT</div><button class="nav-btn" data-page="students">♙ Students</button><button class="nav-btn" data-page="payments">₹ Payments</button><button class="nav-btn" data-page="reports">▥ Reports</button><button class="nav-btn" data-page="notifications">♧ Notifications</button><button class="nav-btn" data-page="timetable">▦ Timetable</button><div class="side-label">SYSTEM</div><button class="nav-btn" data-page="settings">⚙ Settings & Roles</button></aside><main class="main-content"><div class="bar"><div><div class="eyebrow">CONTROL CENTER</div><div class="title">Admin Overview</div><div class="muted" id="whoami"></div></div><div class="row"><button class="btn secondary" id="refreshBtn">Refresh</button><button class="btn danger" id="logoutBtn">Sign out</button></div></div>
+<div class="admin-layout"><aside class="sidebar"><div class="brand" style="padding:8px 10px">DRS STUDY WORLD</div><div class="side-label">WORKSPACE</div><button class="nav-btn active" data-page="dashboard">▦ Dashboard</button><button class="nav-btn" data-page="courses">◫ Courses</button><button class="nav-btn" data-page="learning">▤ Learning Content</button><button class="nav-btn" data-page="library">▣ Digital Library</button><div class="side-label">ACADEMIC</div><button class="nav-btn" data-page="questionbank">☷ Question Bank</button><button class="nav-btn" data-page="tests">✓ Tests & Results</button><div class="side-label">MANAGEMENT</div><button class="nav-btn" data-page="students">♙ Students</button><button class="nav-btn" data-page="payments">₹ Payments</button><button class="nav-btn" data-page="reports">▥ Reports</button><button class="nav-btn" data-page="notifications">♧ Notifications</button><button class="nav-btn" data-page="timetable">▦ Timetable</button><button class="nav-btn" data-page="attendance">✓ Attendance</button><div class="side-label">SYSTEM</div><button class="nav-btn" data-page="settings">⚙ Settings & Roles</button></aside><main class="main-content"><div class="bar"><div><div class="eyebrow">CONTROL CENTER</div><div class="title">Admin Overview</div><div class="muted" id="whoami"></div></div><div class="row"><button class="btn secondary" id="refreshBtn">Refresh</button><button class="btn danger" id="logoutBtn">Sign out</button></div></div>
 <section class="page active" id="page-dashboard"><div class="page-head"><div><h2>Dashboard overview</h2><p>Live course catalogue summary.</p></div></div><div class="stats"><div class="card"><div class="muted">Total courses</div><div class="stat" id="totalCount">0</div></div><div class="card"><div class="muted">Published</div><div class="stat" id="publishedCount">0</div></div><div class="card"><div class="muted">Draft / Archived</div><div class="stat" id="otherCount">0</div></div></div>
 </section><section class="page" id="page-courses"><div class="page-head"><div><h2>Course Management</h2><p>Create, edit, price and publish courses.</p></div></div><div class="bar"><h2 class="section-title">Course catalogue</h2><button class="btn" id="newCourseBtn">＋ Create course</button></div>
 <div class="card tablewrap"><table class="table"><thead><tr><th>COURSE</th><th>DESCRIPTION</th><th>STATUS</th><th>UPDATE</th></tr></thead><tbody id="courseRows"><tr><td colspan="4" class="empty">Sign in to load courses.</td></tr></tbody></table></div>
@@ -206,7 +206,16 @@ button,input,textarea,select{font:inherit}.shell{max-width:1500px;margin:auto;pa
 <div class="field"><label>Start time</label><input class="input" id="ttStart" type="time" value="09:00"></div>
 <div class="field"><label>End time</label><input class="input" id="ttEnd" type="time" value="10:00"></div>
 </div><div class="row"><button class="btn" id="saveTimetableBtn">Add to timetable</button></div><div class="status" id="timetableStatus"></div></div>
-<div class="card" style="margin-top:16px"><h3 class="section-title">Weekly schedule</h3><div class="tablewrap"><table class="table" style="min-width:800px"><thead><tr><th>DAY</th><th>TIME</th><th>SESSION</th><th>COURSE / AUDIENCE</th><th>ACTION</th></tr></thead><tbody id="timetableRows"><tr><td colspan="5" class="empty">Load timetable.</td></tr></tbody></table></div></div></section><section class="page" id="page-notifications">
+<div class="card" style="margin-top:16px"><h3 class="section-title">Weekly schedule</h3><div class="tablewrap"><table class="table" style="min-width:800px"><thead><tr><th>DAY</th><th>TIME</th><th>SESSION</th><th>COURSE / AUDIENCE</th><th>ACTION</th></tr></thead><tbody id="timetableRows"><tr><td colspan="5" class="empty">Load timetable.</td></tr></tbody></table></div></div></section><section class="page" id="page-attendance">
+<div class="page-head"><div><h2>Attendance Control</h2><p>Create dated sessions, load the eligible student roster and record Present / Absent / Late.</p></div><button class="btn secondary" id="refreshAttendanceBtn">Refresh</button></div>
+<div class="card"><h3 class="section-title">Create attendance session</h3><div class="editor">
+<div class="field"><label>Session title</label><input class="input" id="attTitle" maxlength="120" placeholder="e.g. Morning class"></div>
+<div class="field"><label>Date</label><input class="input" id="attDate" type="date"></div>
+<div class="field wide"><label>Course ID (blank = all active students)</label><input class="input" id="attCourseId" placeholder="Optional course ID"></div>
+</div><button class="btn" id="createAttendanceBtn">Create session</button><div class="status" id="attendanceStatus"></div></div>
+<div class="card" style="margin-top:16px"><h3 class="section-title">Attendance sessions</h3><div class="tablewrap"><table class="table" style="min-width:760px"><thead><tr><th>DATE</th><th>SESSION</th><th>COURSE / AUDIENCE</th><th>MARKED</th><th>ACTION</th></tr></thead><tbody id="attendanceSessionRows"><tr><td colspan="5" class="empty">Load attendance sessions.</td></tr></tbody></table></div></div>
+<div class="card" id="attendanceRosterCard" style="margin-top:16px"><h3 class="section-title" id="attendanceRosterTitle">Student register</h3><p class="muted">Choose a session above to load its eligible students.</p><div class="tablewrap"><table class="table" style="min-width:760px"><thead><tr><th>STUDENT</th><th>EMAIL</th><th>STATUS</th><th>NOTE</th></tr></thead><tbody id="attendanceRosterRows"><tr><td colspan="4" class="empty">No session selected.</td></tr></tbody></table></div><button class="btn" id="saveAttendanceBtn" disabled>Save attendance</button><div class="status" id="attendanceSaveStatus"></div></div>
+</section><section class="page" id="page-notifications">
 <div class="page-head"><div><h2>Student Announcements</h2><p>Publish in-app announcements for all learners or one enrolled course.</p></div><button class="btn secondary" id="refreshAnnouncementsBtn">Refresh</button></div>
 <div class="card"><h3 class="section-title">Create announcement</h3><div class="editor">
 <div class="field wide"><label>Title</label><input class="input" id="announcementTitle" maxlength="120" placeholder="e.g. Sunday mock test schedule"></div>
@@ -528,6 +537,61 @@ async function saveTimetable(){
  try{await api("/v1/admin/timetable",{method:"POST",body:JSON.stringify(payload)});$("ttTitle").value="";$("ttDescription").value="";setStatus("timetableStatus","Schedule entry added.","ok");await loadTimetable()}catch(e){setStatus("timetableStatus",e.message,"error")}
 }
 $("saveTimetableBtn").addEventListener("click",saveTimetable);$("refreshTimetableBtn").addEventListener("click",loadTimetable);
+let selectedAttendanceSession="";
+let attendanceRoster=[];
+function localDateValue(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+async function loadAttendanceSessions(){
+ setStatus("attendanceStatus","Loading attendance sessions...");
+ try{
+  const d=await api("/v1/admin/attendance/sessions"),b=$("attendanceSessionRows");b.replaceChildren();
+  const rows=d.sessions||[];
+  if(!rows.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.className="empty";td.textContent="No attendance sessions yet.";tr.append(td);b.append(tr)}
+  rows.forEach(x=>{const tr=document.createElement("tr");
+   [x.session_date,x.title,x.course_title||"All active students",(x.marked_count||0)+" marked / "+(x.present_count||0)+" present"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.append(td)});
+   const td=document.createElement("td"),btn=document.createElement("button");btn.className="btn secondary";btn.textContent="Open register";btn.addEventListener("click",()=>loadAttendanceRoster(x.id,x.title+" • "+x.session_date));td.append(btn);tr.append(td);b.append(tr);
+  });
+  setStatus("attendanceStatus","Loaded "+rows.length+" sessions.","ok");
+ }catch(e){setStatus("attendanceStatus",e.message,"error")}
+}
+async function createAttendanceSession(){
+ const title=$("attTitle").value.trim(),date=$("attDate").value,courseId=$("attCourseId").value.trim();
+ if(title.length<3||!date){setStatus("attendanceStatus","Session title aur date required hain.","error");return}
+ $("createAttendanceBtn").disabled=true;
+ try{await api("/v1/admin/attendance/sessions",{method:"POST",body:JSON.stringify({title,date,courseId})});$("attTitle").value="";setStatus("attendanceStatus","Attendance session created.","ok");await loadAttendanceSessions()}
+ catch(e){setStatus("attendanceStatus",e.message,"error")}
+ finally{$("createAttendanceBtn").disabled=false}
+}
+async function loadAttendanceRoster(id,title){
+ selectedAttendanceSession=id;$("attendanceRosterTitle").textContent="Register • "+title;setStatus("attendanceSaveStatus","Loading eligible students...");
+ try{
+  const d=await api("/v1/admin/attendance/sessions/"+encodeURIComponent(id)+"/roster");attendanceRoster=d.students||[];
+  const b=$("attendanceRosterRows");b.replaceChildren();
+  if(!attendanceRoster.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=4;td.className="empty";td.textContent="No eligible active students found.";tr.append(td);b.append(tr)}
+  attendanceRoster.forEach((student,index)=>{
+   const tr=document.createElement("tr");
+   const name=document.createElement("td");name.textContent=student.display_name;
+   const email=document.createElement("td");email.textContent=student.email;
+   const statusCell=document.createElement("td"),select=document.createElement("select");select.className="input";select.dataset.index=String(index);
+   [["present","Present"],["absent","Absent"],["late","Late"]].forEach(([v,label])=>{const o=document.createElement("option");o.value=v;o.textContent=label;select.append(o)});
+   select.value=student.status||"absent";statusCell.append(select);
+   const noteCell=document.createElement("td"),note=document.createElement("input");note.className="input";note.maxLength=300;note.placeholder="Optional note";note.value=student.note||"";note.dataset.index=String(index);noteCell.append(note);
+   tr.append(name,email,statusCell,noteCell);b.append(tr);
+  });
+  $("saveAttendanceBtn").disabled=!attendanceRoster.length;setStatus("attendanceSaveStatus",attendanceRoster.length+" students loaded.","ok");
+ }catch(e){setStatus("attendanceSaveStatus",e.message,"error");$("saveAttendanceBtn").disabled=true}
+}
+async function saveAttendance(){
+ if(!selectedAttendanceSession)return;
+ const records=attendanceRoster.map((student,index)=>({studentId:student.student_id,status:$("attendanceRosterRows").querySelector('select[data-index="'+index+'"]').value,note:$("attendanceRosterRows").querySelector('input[data-index="'+index+'"]').value.trim()}));
+ $("saveAttendanceBtn").disabled=true;setStatus("attendanceSaveStatus","Saving attendance securely...");
+ try{const d=await api("/v1/admin/attendance/sessions/"+encodeURIComponent(selectedAttendanceSession)+"/records",{method:"PUT",body:JSON.stringify({records})});setStatus("attendanceSaveStatus",d.saved+" attendance records saved.","ok");await loadAttendanceSessions()}
+ catch(e){setStatus("attendanceSaveStatus",e.message,"error")}
+ finally{$("saveAttendanceBtn").disabled=false}
+}
+$("createAttendanceBtn").addEventListener("click",createAttendanceSession);
+$("refreshAttendanceBtn").addEventListener("click",loadAttendanceSessions);
+$("saveAttendanceBtn").addEventListener("click",saveAttendance);
+$("attDate").value=localDateValue();
 async function loadAnnouncements(){
  setStatus("announcementStatus","Loading announcements...");
  try{
@@ -589,7 +653,7 @@ $("importBulkBtn").addEventListener("click",async()=>{
 });
 $("addQuestionBtn").addEventListener("click",addQuestion);
 $("publishBtn").addEventListener("click",publishContent);syncContentFields();
-document.querySelectorAll(".nav-btn").forEach(btn=>btn.addEventListener("click",()=>showPage(btn.dataset.page)));document.querySelectorAll("[data-go]").forEach(btn=>btn.addEventListener("click",()=>showPage(btn.dataset.go)));function showPage(name){if(name==="students"&&accessToken)loadStudents(1);if(name==="library"&&accessToken)loadBooks();if(name==="questionbank"&&accessToken)loadQbCourses();if(name==="reports"&&accessToken)loadAnalytics();if(name==="notifications"&&accessToken)loadAnnouncements();if(name==="timetable"&&accessToken)loadTimetable();document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.page===name));const target=$("page-"+name);if(target)target.classList.add("active");}
+document.querySelectorAll(".nav-btn").forEach(btn=>btn.addEventListener("click",()=>showPage(btn.dataset.page)));document.querySelectorAll("[data-go]").forEach(btn=>btn.addEventListener("click",()=>showPage(btn.dataset.go)));function showPage(name){if(name==="students"&&accessToken)loadStudents(1);if(name==="library"&&accessToken)loadBooks();if(name==="questionbank"&&accessToken)loadQbCourses();if(name==="reports"&&accessToken)loadAnalytics();if(name==="notifications"&&accessToken)loadAnnouncements();if(name==="timetable"&&accessToken)loadTimetable();if(name==="attendance"&&accessToken)loadAttendanceSessions();document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.page===name));const target=$("page-"+name);if(target)target.classList.add("active");}
 $("logoutBtn").addEventListener("click", async function(){ if(refreshToken){ await fetch(apiBase+"/v1/auth/logout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({refreshToken:refreshToken})}).catch(function(){}); } accessToken=""; refreshToken=""; currentUser=null; courses=[]; $("appView").classList.add("hidden"); $("loginView").classList.remove("hidden"); setConnected(false); setStatus("loginStatus","Signed out."); });
 </script>
 </body></html>

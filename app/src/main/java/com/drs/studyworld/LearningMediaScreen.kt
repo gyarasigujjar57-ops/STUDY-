@@ -76,10 +76,10 @@ fun StudyPdfViewer(url: String, title: String, onBack: () -> Unit) {
                     connection.readTimeout = 20000
                     connection.setRequestProperty("Accept", "application/pdf")
                     val code = connection.responseCode
-                    if (code !in 200..299) error("PDF server returned HTTP $code")
+                    if (code !in 200..299) throw IllegalArgumentException("PDF server returned HTTP $code")
                     val type = connection.contentType?.lowercase().orEmpty()
-                    if (type.isNotBlank() && !type.contains("pdf") && !url.substringBefore('?').lowercase().endsWith(".pdf")) error("Server ne PDF file nahi bheji.")
-                    if (connection.contentLengthLong > 30L * 1024L * 1024L) error("PDF 30 MB se badi hai.")
+                    if (type.isNotBlank() && !type.contains("pdf") && !url.substringBefore('?').lowercase().endsWith(".pdf")) throw IllegalArgumentException("Server ne PDF file nahi bheji.")
+                    if (connection.contentLengthLong > 30L * 1024L * 1024L) throw IllegalArgumentException("PDF 30 MB se badi hai.")
                     connection.inputStream.use { input ->
                         file.outputStream().use { output ->
                             val buffer = ByteArray(8192)
@@ -88,7 +88,7 @@ fun StudyPdfViewer(url: String, title: String, onBack: () -> Unit) {
                                 val count = input.read(buffer)
                                 if (count < 0) break
                                 total += count
-                                if (total > 30L * 1024L * 1024L) error("PDF 30 MB se badi hai.")
+                                if (total > 30L * 1024L * 1024L) throw IllegalArgumentException("PDF 30 MB se badi hai.")
                                 output.write(buffer, 0, count)
                             }
                         }
@@ -97,7 +97,7 @@ fun StudyPdfViewer(url: String, title: String, onBack: () -> Unit) {
                 val fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
                 try {
                     PdfRenderer(fd).use { renderer ->
-                        if (renderer.pageCount > 250) error("PDF me 250 se zyada pages hain.")
+                        if (renderer.pageCount > 250) throw IllegalArgumentException("PDF me 250 se zyada pages hain.")
                         val bitmaps = ArrayList<Bitmap>()
                         for (index in 0 until renderer.pageCount) {
                             renderer.openPage(index).use { page ->

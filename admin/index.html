@@ -66,6 +66,15 @@ button,input,textarea,select{font:inherit}.shell{max-width:1200px;margin:auto;pa
   <div class="field"><label>Sort order</label><input class="input" id="contentOrder" type="number" min="0" value="0"></div>
   <div class="field" id="durationWrap"><label>Duration (seconds for lesson / minutes for test)</label><input class="input" id="contentDuration" type="number" min="0" value="0"></div>
   <div class="field" id="marksWrap"><label>Total marks (tests)</label><input class="input" id="contentMarks" type="number" min="0" value="0"></div>
+<div class="field" id="testAccessWrap"><label>Test access</label><select class="input" id="testAccess"><option value="free">Free</option><option value="paid">Paid</option></select></div>
+<div class="field" id="testPriceWrap"><label>Test price (₹)</label><input class="input" id="testPrice" type="number" min="0" value="0"></div>
+<div class="field" id="negativeWrap"><label>Negative marking (marks per wrong answer)</label><input class="input" id="negativeMarking" type="number" min="0" max="100" step="0.25" value="0"></div>
+<div class="field" id="passWrap"><label>Pass marks</label><input class="input" id="passMarks" type="number" min="0" value="0"></div>
+<div class="field" id="attemptWrap"><label>Maximum attempts</label><input class="input" id="maxAttempts" type="number" min="1" max="100" value="1"></div>
+<div class="field" id="shuffleWrap"><label>Question order</label><select class="input" id="shuffleQuestions"><option value="0">Keep fixed order</option><option value="1">Shuffle questions</option></select></div>
+<div class="field" id="autoSubmitWrap"><label>Time up action</label><select class="input" id="autoSubmit"><option value="1">Automatically submit</option><option value="0">Do not auto-submit</option></select></div>
+<div class="field" id="availableFromWrap"><label>Available from (optional)</label><input class="input" id="availableFrom" type="datetime-local"></div>
+<div class="field" id="availableUntilWrap"><label>Available until (optional)</label><input class="input" id="availableUntil" type="datetime-local"></div>
  </div>
  <div class="row"><button class="btn" id="saveContentBtn">Save as Draft</button><button class="btn secondary" id="clearContentBtn">Clear</button></div>
  <div class="status" id="contentStatus"></div>
@@ -178,7 +187,7 @@ function syncContentFields(){
  $("contentUrlWrap").classList.toggle("hidden",!(k==="lessons"||k==="resources"));
  $("contentTypeWrap").classList.toggle("hidden",k!=="resources");
  $("durationWrap").classList.toggle("hidden",k!=="lessons"&&k!=="tests");
- $("marksWrap").classList.toggle("hidden",k!=="tests");
+ $("marksWrap").classList.toggle("hidden",k!=="tests");\n ["testAccessWrap","testPriceWrap","negativeWrap","passWrap","attemptWrap","shuffleWrap","autoSubmitWrap","availableFromWrap","availableUntilWrap"].forEach(id=>$(id).classList.toggle("hidden",k!=="tests"));
  $("contentUrlLabel").textContent=k==="lessons"?"Video HTTPS URL":"Resource HTTPS URL";
  $("contentParent").placeholder=k==="subjects"?"Course ID":k==="chapters"?"Subject ID":"Chapter ID";
 }
@@ -191,7 +200,7 @@ async function saveContent(){
  if(["lessons","resources","tests"].includes(kind))payload.chapterId=parent;
  if(kind==="lessons"){payload.videoUrl=$("contentUrl").value.trim();payload.durationSeconds=Number($("contentDuration").value)||0}
  if(kind==="resources"){payload.resourceType=$("resourceType").value;payload.resourceUrl=$("contentUrl").value.trim()}
- if(kind==="tests"){payload.durationMinutes=Number($("contentDuration").value)||0;payload.totalMarks=Number($("contentMarks").value)||0}
+ if(kind==="tests"){payload.durationMinutes=Number($("contentDuration").value)||0;payload.totalMarks=Number($("contentMarks").value)||0;payload.isFree=$("testAccess").value==="free";payload.priceRupees=Number($("testPrice").value)||0;payload.negativeMarking=Number($("negativeMarking").value)||0;payload.passMarks=Number($("passMarks").value)||0;payload.maxAttempts=Number($("maxAttempts").value)||1;payload.shuffleQuestions=$("shuffleQuestions").value==="1";payload.autoSubmit=$("autoSubmit").value==="1";payload.availableFrom=$("availableFrom").value||null;payload.availableUntil=$("availableUntil").value||null;if(!payload.isFree&&payload.priceRupees<1){setStatus("contentStatus","Paid test ke liye price ₹1 ya usse zyada rakhein.","error");return;}}
  $("saveContentBtn").disabled=true;setStatus("contentStatus","Saving draft...");
  try{const result=await api("/v1/admin/learning/"+kind,{method:"POST",body:JSON.stringify(payload)});$("publishKind").value=kind;$("publishId").value=result.id;setStatus("contentStatus","Draft saved. Item ID: "+result.id+" — publish karne ke liye neeche status update karein.","ok")}
  catch(e){setStatus("contentStatus",e.message,"error")}finally{$("saveContentBtn").disabled=false}

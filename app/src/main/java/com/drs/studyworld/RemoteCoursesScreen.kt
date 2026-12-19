@@ -37,13 +37,14 @@ import java.net.URL
 
 data class PublishedCourse(val id: String, val title: String, val description: String, val isFree: Boolean = true, val priceRupees: Int = 0, val discountPercent: Int = 0, val thumbnailUrl: String = "")
 
-private suspend fun fetchPublishedCourses(baseUrl: String): List<PublishedCourse> = withContext(Dispatchers.IO) {
+private suspend fun fetchPublishedCourses(baseUrl: String, accessToken: String): List<PublishedCourse> = withContext(Dispatchers.IO) {
     val connection = URL(baseUrl.trimEnd('/') + "/v1/courses").openConnection() as HttpURLConnection
     try {
         connection.requestMethod = "GET"
         connection.connectTimeout = 10000
         connection.readTimeout = 10000
         connection.setRequestProperty("Accept", "application/json")
+        connection.setRequestProperty("Authorization", "Bearer $accessToken")
         val code = connection.responseCode
         val stream = if (code in 200..299) connection.inputStream else connection.errorStream
         val payload = stream.bufferedReader().use { it.readText() }
@@ -61,7 +62,7 @@ private suspend fun fetchPublishedCourses(baseUrl: String): List<PublishedCourse
 }
 
 @Composable
-fun RemoteCoursesScreen() {
+fun RemoteCoursesScreen(accessToken: String) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("study_api", Context.MODE_PRIVATE) }
     var endpoint by remember { mutableStateOf(prefs.getString("base_url", "https://drs-study-world-api.gyarasigujjar57.workers.dev") ?: "https://drs-study-world-api.gyarasigujjar57.workers.dev") }
@@ -73,7 +74,7 @@ fun RemoteCoursesScreen() {
     var selectedCourse by remember { mutableStateOf<PublishedCourse?>(null) }
 
     if (selectedCourse != null) {
-        RemoteCurriculumScreen(baseUrl = endpoint, course = selectedCourse!!, onBack = { selectedCourse = null })
+        RemoteCurriculumScreen(baseUrl = endpoint, course = selectedCourse!!, accessToken = accessToken, onBack = { selectedCourse = null })
         return
     }
 
@@ -93,7 +94,7 @@ fun RemoteCoursesScreen() {
         if (endpoint.startsWith("https://") && !endpoint.contains("YOUR-WORKER")) {
             loading = true
             try {
-                courses = fetchPublishedCourses(endpoint)
+                courses = fetchPublishedCourses(endpoint, accessToken)
                 message = if (courses.isEmpty()) "Abhi koi published course nahi hai." else courses.size.toString() + " published course(s) loaded."
             } catch (error: Exception) {
                 message = "Connection nahi hua: " + (error.message ?: "Network error")
@@ -147,13 +148,14 @@ private data class CurriculumChapter(
 )
 private data class CurriculumSubject(val id: String, val title: String, val chapters: List<CurriculumChapter>)
 
-private suspend fun fetchCurriculum(baseUrl: String, courseId: String): List<CurriculumSubject> = withContext(Dispatchers.IO) {
+private suspend fun fetchCurriculum(baseUrl: String, courseId: String, accessToken: String): List<CurriculumSubject> = withContext(Dispatchers.IO) {
     val connection = URL(baseUrl.trimEnd('/') + "/v1/learning/courses/" + courseId).openConnection() as HttpURLConnection
     try {
         connection.requestMethod = "GET"
         connection.connectTimeout = 10000
         connection.readTimeout = 10000
         connection.setRequestProperty("Accept", "application/json")
+        connection.setRequestProperty("Authorization", "Bearer $accessToken")
         val code = connection.responseCode
         val stream = if (code in 200..299) connection.inputStream else connection.errorStream
         val payload = stream.bufferedReader().use { it.readText() }
@@ -187,7 +189,7 @@ private suspend fun fetchCurriculum(baseUrl: String, courseId: String): List<Cur
 }
 
 @Composable
-private fun RemoteCurriculumScreen(baseUrl: String, course: PublishedCourse, onBack: () -> Unit) {
+private fun RemoteCurriculumScreen(baseUrl: String, course: PublishedCourse, accessToken: String, onBack: () -> Unit) {
     var subjects by remember(course.id) { mutableStateOf<List<CurriculumSubject>>(emptyList()) }
     var loading by remember(course.id) { mutableStateOf(true) }
     var message by remember(course.id) { mutableStateOf("Syllabus load ho raha hai...") }
@@ -195,7 +197,7 @@ private fun RemoteCurriculumScreen(baseUrl: String, course: PublishedCourse, onB
     LaunchedEffect(course.id, baseUrl) {
         loading = true
         try {
-            subjects = fetchCurriculum(baseUrl, course.id)
+            subjects = fetchCurriculum(baseUrl, course.id, accessToken)
             message = if (subjects.isEmpty()) "Is course me abhi published syllabus nahi hai." else "Published syllabus"
         } catch (e: Exception) {
             message = "Load nahi hua: " + (e.message ?: "Network error")

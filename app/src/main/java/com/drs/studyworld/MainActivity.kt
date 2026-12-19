@@ -168,7 +168,10 @@ private fun StudyWorldApp() {
             onSignOut = { store.clear(); activeSession = null }
         )
     }
-}rd(userName: String, onModuleClick: (StudyModule) -> Unit) {
+}
+
+@Composable
+private fun HomeDashboard(userName: String, onModuleClick: (StudyModule) -> Unit) {
     val infinite = rememberInfiniteTransition(label = "hero-glow")
     val glow by infinite.animateFloat(
         initialValue = 0.35f,

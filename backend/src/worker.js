@@ -208,12 +208,13 @@ async function handle(request, env) {
     return json({ ok: true });
   }
 
+  const session = await authenticate(request, env);
+
   if (method === "GET" && path === "/v1/courses") {
+    if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
     const result = await env.DB.prepare("SELECT id,title,description,thumbnail_url,price_rupees,discount_percent,is_free,duration_days,updated_at FROM courses WHERE status='published' ORDER BY updated_at DESC").all();
     return json({ courses: result.results });
   }
-
-  const session = await authenticate(request, env);
   if (method === "GET" && path === "/v1/me") {
     if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
     return json({ user: { id: session.user_id, displayName: session.display_name, email: session.email, roles: [session.role] } });
@@ -372,6 +373,7 @@ async function handle(request, env) {
   }
 
   if (method === "GET" && /^\/v1\/learning\/courses\/[a-f0-9-]+$/i.test(path)) {
+    if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
     const courseId = path.split("/").pop();
     const course = await env.DB.prepare("SELECT id,title,description,thumbnail_url,price_rupees,discount_percent,is_free,duration_days FROM courses WHERE id=? AND status='published'").bind(courseId).first();
     if (!course) return json({ error: "NOT_FOUND" }, 404);

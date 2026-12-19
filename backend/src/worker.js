@@ -165,7 +165,7 @@ async function handle(request, env) {
     return json({ ok: true });
   }
 
-  const learningAdmin = path.match(/^\\/v1\\/admin\\/learning\\/(subjects|chapters|lessons|resources|tests)$/);
+  const learningAdmin = path.match(/^\/v1\/admin\/learning\/(subjects|chapters|lessons|resources|tests)$/);
   if (learningAdmin && method === "POST") {
     if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);
     const kind = learningAdmin[1], data = await body(request), title = text(data.title, 160), description = text(data.description, 3000);
@@ -182,12 +182,12 @@ async function handle(request, env) {
     } else if (kind === "lessons") {
       const parentId = text(data.chapterId, 64), videoUrl = text(data.videoUrl, 2048);
       if (!await env.DB.prepare("SELECT id FROM chapters WHERE id=?").bind(parentId).first()) return json({ error: "CHAPTER_NOT_FOUND" }, 404);
-      if (videoUrl && !/^https:\\/\\//i.test(videoUrl)) return json({ error: "HTTPS_VIDEO_URL_REQUIRED" }, 400);
+      if (videoUrl && !/^https:\/\//i.test(videoUrl)) return json({ error: "HTTPS_VIDEO_URL_REQUIRED" }, 400);
       await env.DB.prepare("INSERT INTO lessons(id,chapter_id,title,description,video_url,duration_seconds,sort_order,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'draft',?,?)").bind(id,parentId,title,description,videoUrl,Math.max(0,Math.min(86400,Number(data.durationSeconds)||0)),order,now,now).run();
     } else if (kind === "resources") {
       const parentId = text(data.chapterId, 64), resourceType = text(data.resourceType, 10), resourceUrl = text(data.resourceUrl, 2048);
       if (!await env.DB.prepare("SELECT id FROM chapters WHERE id=?").bind(parentId).first()) return json({ error: "CHAPTER_NOT_FOUND" }, 404);
-      if (!["note","pdf","link"].includes(resourceType) || !/^https:\\/\\//i.test(resourceUrl)) return json({ error: "INVALID_RESOURCE" }, 400);
+      if (!["note","pdf","link"].includes(resourceType) || !/^https:\/\//i.test(resourceUrl)) return json({ error: "INVALID_RESOURCE" }, 400);
       await env.DB.prepare("INSERT INTO learning_resources(id,chapter_id,title,resource_type,resource_url,sort_order,status,created_at,updated_at) VALUES(?,?,?,?,?,?,'draft',?,?)").bind(id,parentId,title,resourceType,resourceUrl,order,now,now).run();
     } else {
       const parentId = text(data.chapterId, 64);
@@ -198,7 +198,7 @@ async function handle(request, env) {
     return json({ id, kind, status: "draft" }, 201);
   }
 
-  const learningPublish = path.match(/^\\/v1\\/admin\\/learning\\/(subjects|chapters|lessons|resources|tests)\\/([a-f0-9-]+)$/i);
+  const learningPublish = path.match(/^\/v1\/admin\/learning\/(subjects|chapters|lessons|resources|tests)\/([a-f0-9-]+)$/i);
   if (learningPublish && method === "PATCH") {
     if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);
     const kind = learningPublish[1], id = learningPublish[2], data = await body(request), status = text(data.status, 20);
@@ -209,7 +209,7 @@ async function handle(request, env) {
     return json({ ok: true, status });
   }
 
-  if (method === "GET" && /^\\/v1\\/learning\\/courses\\/[a-f0-9-]+$/i.test(path)) {
+  if (method === "GET" && /^\/v1\/learning\/courses\/[a-f0-9-]+$/i.test(path)) {
     const courseId = path.split("/").pop();
     const course = await env.DB.prepare("SELECT id,title,description FROM courses WHERE id=? AND status='published'").bind(courseId).first();
     if (!course) return json({ error: "NOT_FOUND" }, 404);

@@ -191,7 +191,7 @@ private suspend fun fetchCurriculum(baseUrl: String, courseId: String, accessTok
 }
 
 @Composable
-private fun RemoteCurriculumScreen(baseUrl: String, course: PublishedCourse, accessToken: String, onBack: () -> Unit) {
+fun RemoteCurriculumScreen(baseUrl: String, course: PublishedCourse, accessToken: String, onBack: () -> Unit) {
     var subjects by remember(course.id) { mutableStateOf<List<CurriculumSubject>>(emptyList()) }
     var loading by remember(course.id) { mutableStateOf(true) }
     var message by remember(course.id) { mutableStateOf("Syllabus load ho raha hai...") }

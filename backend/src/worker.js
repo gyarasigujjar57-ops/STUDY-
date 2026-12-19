@@ -674,8 +674,7 @@ async function handle(request, env) {
     } else {
       const parentId = text(data.chapterId, 64);
       if (!await env.DB.prepare("SELECT id FROM chapters WHERE id=?").bind(parentId).first()) return json({ error: "CHAPTER_NOT_FOUND" }, 404);
-      const isFree = data.isFree === false ? 0 : 1, price = Math.max(0,Math.min(10000000,Number(data.priceRupees)||0));
-      if (!isFree && price < 1) return json({error:"PAID_TEST_PRICE_REQUIRED"},400);
+      const isFree = 1, price = 0;
       await env.DB.prepare("INSERT INTO tests(id,chapter_id,title,description,duration_minutes,total_marks,is_free,price_rupees,negative_marking,pass_marks,max_attempts,shuffle_questions,auto_submit,available_from,available_until,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'draft',?,?)").bind(id,parentId,title,description,Math.max(0,Math.min(600,Number(data.durationMinutes)||0)),Math.max(0,Math.min(10000,Number(data.totalMarks)||0)),isFree,price,Math.max(0,Math.min(100,Number(data.negativeMarking)||0)),Math.max(0,Math.min(10000,Number(data.passMarks)||0)),Math.max(1,Math.min(100,Number(data.maxAttempts)||1)),data.shuffleQuestions?1:0,data.autoSubmit===false?0:1,data.availableFrom?Math.floor(new Date(data.availableFrom).getTime()/1000):null,data.availableUntil?Math.floor(new Date(data.availableUntil).getTime()/1000):null,now,now).run();
     }
     await env.DB.prepare("INSERT INTO audit_events(id,actor_id,action,target_type,target_id,created_at) VALUES(?,?,?,?,?,?)").bind(crypto.randomUUID(),session.user_id,"learning."+kind.slice(0,-1)+".create",kind,id,now).run();

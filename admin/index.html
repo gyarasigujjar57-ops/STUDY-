@@ -125,11 +125,18 @@ button,input,textarea,select{font:inherit}.shell{max-width:1500px;margin:auto;pa
 <div class="card tablewrap" style="margin-top:16px"><table class="table"><thead><tr><th>BOOK</th><th>CATEGORY</th><th>STATUS</th><th>ACCESS</th><th>ACTIONS</th></tr></thead><tbody id="bookRows"><tr><td colspan="5" class="empty">Books will load after admin sign-in.</td></tr></tbody></table></div>
 </section>
 <section class="page" id="page-questionbank">
-<div class="page-head"><div><h2>Question Bank</h2><p>Search, review, edit and remove MCQs linked to a test.</p></div></div>
+<div class="page-head"><div><h2>Question Bank</h2><p>Course → Subject → Chapter → Test के अनुसार MCQs खोजें और प्रबंधित करें।</p></div></div>
 <div class="card">
-<div class="row"><div class="field" style="flex:1"><label for="manageQuestionTestId">Test ID</label><input class="input" id="manageQuestionTestId" placeholder="Paste test ID"></div><button class="btn secondary" id="loadManagedQuestionsBtn">Load questions</button></div>
-<div class="field"><label for="questionSearch">Search question text</label><input class="input" id="questionSearch" placeholder="Type a keyword"></div>
-<div class="tablewrap"><table class="table" style="min-width:700px"><thead><tr><th>QUESTION</th><th>OPTIONS</th><th>ANSWER</th><th>MARKS</th><th>ACTIONS</th></tr></thead><tbody id="managedQuestionRows"><tr><td colspan="5" class="empty">Enter a Test ID to load questions.</td></tr></tbody></table></div>
+<div class="editor">
+<div class="field"><label>Course</label><select class="input" id="qbCourse"><option value="">Select course</option></select></div>
+<div class="field"><label>Subject</label><select class="input" id="qbSubject" disabled><option value="">Select subject</option></select></div>
+<div class="field"><label>Chapter</label><select class="input" id="qbChapter" disabled><option value="">Select chapter</option></select></div>
+<div class="field"><label>Test (optional)</label><select class="input" id="qbTest" disabled><option value="">All tests in chapter</option></select></div>
+</div>
+<div class="row"><div class="field" style="flex:1"><label>Search question</label><input class="input" id="questionSearch" placeholder="Question में keyword लिखें"></div><button class="btn secondary" id="loadManagedQuestionsBtn">Search MCQs</button></div>
+<input type="hidden" id="manageQuestionTestId">
+<div class="muted" id="qbCount">पहले Course चुनें।</div>
+<div class="tablewrap"><table class="table" style="min-width:900px"><thead><tr><th>COURSE / SUBJECT / CHAPTER / TEST</th><th>QUESTION</th><th>OPTIONS</th><th>ANSWER</th><th>MARKS</th><th>ACTION</th></tr></thead><tbody id="managedQuestionRows"><tr><td colspan="6" class="empty">Select curriculum filters to begin.</td></tr></tbody></table></div>
 <div class="status" id="managedQuestionStatus"></div>
 </div>
 <div class="card" style="margin-top:16px">
@@ -144,8 +151,7 @@ button,input,textarea,select{font:inherit}.shell{max-width:1500px;margin:auto;pa
 <div class="field wide"><label>Explanation</label><textarea class="input" id="editQuestionExplanation" maxlength="3000"></textarea></div>
 </div>
 <div class="row"><button class="btn" id="saveManagedQuestionBtn" disabled>Save changes</button><button class="btn danger" id="deleteManagedQuestionBtn" disabled>Delete question</button></div>
-</div>
-</section><section class="page" id="page-tests">
+</div></section><section class="page" id="page-tests">
 <div class="page-head"><div><h2>Tests & Results</h2><p>Review student attempts, marks and completion status.</p></div><button class="btn secondary" id="refreshTestResultsBtn">Refresh results</button></div>
 <div class="card">
 <div class="editor"><div class="field"><label>Filter by Test ID (optional)</label><input class="input" id="resultTestId" placeholder="Test ID"></div><div class="field"><label>Filter by Student ID (optional)</label><input class="input" id="resultStudentId" placeholder="Student ID"></div></div>
@@ -186,7 +192,11 @@ button,input,textarea,select{font:inherit}.shell{max-width:1500px;margin:auto;pa
 </div>
 <button class="btn" id="assignCourseBtn">＋ Grant course access</button>
 <div class="status" id="enrollmentStatus"></div>
-</div></section><section class="page" id="page-payments"><div class="page-head"><div><h2>Payments</h2><p>Orders and purchase verification.</p></div></div><div class="card"><p class="muted">Pricing fields exist, but checkout, payment verification and automatic course unlock are not yet implemented.</p></div></section><section class="page" id="page-reports"><div class="page-head"><div><h2>Reports</h2><p>Academic and platform analytics.</p></div></div><div class="card"><p class="muted">Student, test and revenue reports require backend APIs that are not yet implemented.</p></div></section><section class="page" id="page-notifications"><div class="page-head"><div><h2>Notifications</h2><p>Announcements to students.</p></div></div><div class="card"><p class="muted">Announcement and push-notification services are not yet implemented.</p></div></section><section class="page" id="page-settings"><div class="page-head"><div><h2>Settings & Roles</h2><p>Security and admin permissions.</p></div></div><div class="card"><p class="muted">Login checks Owner/Admin role. Granular teacher/editor role management is not yet implemented.</p></div></section><div class="status" id="appStatus"></div>
+</div></section><section class="page" id="page-payments"><div class="page-head"><div><h2>Payments</h2><p>Orders and purchase verification.</p></div></div><div class="card"><p class="muted">Pricing fields exist, but checkout, payment verification and automatic course unlock are not yet implemented.</p></div></section><section class="page" id="page-reports"><div class="page-head"><div><h2>Reports & Test Analytics</h2><p>Test performance, participation and pass/fail overview.</p></div><button class="btn secondary" id="refreshAnalyticsBtn">Refresh</button></div>
+<div class="card"><div class="field"><label>Course filter (optional Course ID)</label><input class="input" id="analyticsCourseId" placeholder="Blank = all courses"></div><button class="btn" id="loadAnalyticsBtn">Load analytics</button><div class="status" id="analyticsStatus"></div></div>
+<div class="grid" style="margin-top:16px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">
+<div class="card"><div class="muted">Published tests</div><div class="title" id="anTests">—</div></div><div class="card"><div class="muted">Attempts</div><div class="title" id="anAttempts">—</div></div><div class="card"><div class="muted">Students</div><div class="title" id="anStudents">—</div></div><div class="card"><div class="muted">Average score %</div><div class="title" id="anAverage">—</div></div><div class="card"><div class="muted">Passed</div><div class="title" id="anPassed">—</div></div><div class="card"><div class="muted">Failed</div><div class="title" id="anFailed">—</div></div></div>
+<div class="card" style="margin-top:16px"><h3 class="section-title">Test-wise performance</h3><div class="tablewrap"><table class="table" style="min-width:850px"><thead><tr><th>TEST</th><th>COURSE</th><th>SUBJECT</th><th>CHAPTER</th><th>ATTEMPTS</th><th>STUDENTS</th><th>AVG %</th><th>PASS</th><th>FAIL</th></tr></thead><tbody id="analyticsRows"><tr><td colspan="9" class="empty">Load analytics to see test performance.</td></tr></tbody></table></div></div></section><section class="page" id="page-notifications"><div class="page-head"><div><h2>Notifications</h2><p>Announcements to students.</p></div></div><div class="card"><p class="muted">Announcement and push-notification services are not yet implemented.</p></div></section><section class="page" id="page-settings"><div class="page-head"><div><h2>Settings & Roles</h2><p>Security and admin permissions.</p></div></div><div class="card"><p class="muted">Login checks Owner/Admin role. Granular teacher/editor role management is not yet implemented.</p></div></section><div class="status" id="appStatus"></div>
 </main></div>
 </section>
 </div>
@@ -440,44 +450,47 @@ $("saveBookBtn").addEventListener("click",saveBook);
 $("clearBookBtn").addEventListener("click",()=>{["bookTitle","bookAuthor","bookDescription","bookResourceUrl","bookCoverUrl","bookCourseId"].forEach(id=>$(id).value="");$("bookCategory").value="General";$("bookAccess").value="free";$("bookSortOrder").value="0";setStatus("bookStatus","")});
 $("refreshBooksBtn").addEventListener("click",loadBooks);
 let managedQuestions=[];
+function fillSelect(id,items,placeholder){const el=$(id);el.replaceChildren();const first=document.createElement("option");first.value="";first.textContent=placeholder;el.append(first);(items||[]).forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=x.title;el.append(o)});el.disabled=!(items||[]).length}
+async function loadQbCourses(){try{const d=await api("/v1/admin/courses");fillSelect("qbCourse",d.courses||[],"Select course")}catch(e){setStatus("managedQuestionStatus",e.message,"error")}}
+async function loadQbSubjects(){fillSelect("qbSubject",[],"Select subject");fillSelect("qbChapter",[],"Select chapter");fillSelect("qbTest",[],"All tests in chapter");if(!$("qbCourse").value)return;try{const d=await api("/v1/admin/learning/subjects?courseId="+encodeURIComponent($("qbCourse").value));fillSelect("qbSubject",d.items||[],"Select subject")}catch(e){setStatus("managedQuestionStatus",e.message,"error")}}
+async function loadQbChapters(){fillSelect("qbChapter",[],"Select chapter");fillSelect("qbTest",[],"All tests in chapter");if(!$("qbSubject").value)return;try{const d=await api("/v1/admin/learning/chapters?subjectId="+encodeURIComponent($("qbSubject").value));fillSelect("qbChapter",d.items||[],"Select chapter")}catch(e){setStatus("managedQuestionStatus",e.message,"error")}}
+async function loadQbTests(){fillSelect("qbTest",[],"All tests in chapter");if(!$("qbChapter").value)return;try{const d=await api("/v1/admin/learning/tests?chapterId="+encodeURIComponent($("qbChapter").value));fillSelect("qbTest",d.items||[],"All tests in chapter")}catch(e){setStatus("managedQuestionStatus",e.message,"error")}}
 async function loadManagedQuestions(){
- const testId=$("manageQuestionTestId").value.trim();if(!testId){setStatus("managedQuestionStatus","Test ID required hai.","error");return}
- setStatus("managedQuestionStatus","Questions load ho rahe hain...");
- try{const data=await api("/v1/admin/learning/tests/"+encodeURIComponent(testId)+"/questions");managedQuestions=data.questions||[];renderManagedQuestions();setStatus("managedQuestionStatus",managedQuestions.length+" question(s) loaded.","ok")}catch(e){setStatus("managedQuestionStatus",e.message,"error")}
+ const courseId=$("qbCourse").value,subjectId=$("qbSubject").value,chapterId=$("qbChapter").value,testId=$("qbTest").value;
+ if(!courseId){setStatus("managedQuestionStatus","Course select karein.","error");return}
+ const p=new URLSearchParams({courseId,pageSize:"100"});if(subjectId)p.set("subjectId",subjectId);if(chapterId)p.set("chapterId",chapterId);if(testId)p.set("testId",testId);if($("questionSearch").value.trim())p.set("q",$("questionSearch").value.trim());
+ setStatus("managedQuestionStatus","MCQs load ho rahe hain...");
+ try{const d=await api("/v1/admin/question-bank?"+p.toString());managedQuestions=d.questions||[];$("qbCount").textContent=(d.total||0)+" questions found";renderManagedQuestions();setStatus("managedQuestionStatus","Question Bank updated.","ok")}
+ catch(e){setStatus("managedQuestionStatus",e.message,"error")}
 }
 function renderManagedQuestions(){
- const body=$("managedQuestionRows");body.replaceChildren();const term=($("questionSearch").value||"").trim().toLowerCase();
- const list=managedQuestions.filter(q=>(q.question_text||"").toLowerCase().includes(term));
- if(!list.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.className="empty";td.textContent="No matching questions.";tr.append(td);body.append(tr);return}
- list.forEach((q,index)=>{const tr=document.createElement("tr"),td=document.createElement("td");td.textContent=(index+1)+". "+q.question_text;tr.append(td);
+ const body=$("managedQuestionRows");body.replaceChildren();
+ if(!managedQuestions.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=6;td.className="empty";td.textContent="No matching questions.";tr.append(td);body.append(tr);return}
+ managedQuestions.forEach((q,index)=>{const tr=document.createElement("tr");
+ const path=document.createElement("td");path.textContent=[q.course_title,q.subject_title,q.chapter_title,q.test_title].join(" / ");tr.append(path);
+ const td=document.createElement("td");td.textContent=(index+1)+". "+q.question_text;tr.append(td);
  const opts=document.createElement("td");opts.textContent=JSON.parse(q.options_json||"[]").map((x,i)=>String.fromCharCode(65+i)+": "+x).join(" | ");tr.append(opts);
  const ans=document.createElement("td");ans.textContent=String.fromCharCode(65+Number(q.correct_option));tr.append(ans);
  const marks=document.createElement("td");marks.textContent=String(q.marks);tr.append(marks);
- const actions=document.createElement("td"),edit=document.createElement("button");edit.className="btn secondary";edit.textContent="Edit";edit.addEventListener("click",()=>selectManagedQuestion(q));actions.append(edit);tr.append(actions);body.append(tr)});
+ const actions=document.createElement("td"),edit=document.createElement("button");edit.className="btn secondary";edit.textContent="Edit";edit.addEventListener("click",()=>{ $("manageQuestionTestId").value=q.test_id;selectManagedQuestion(q)});actions.append(edit);tr.append(actions);body.append(tr)});
 }
-function selectManagedQuestion(q){
- const options=JSON.parse(q.options_json||"[]");$("editQuestionId").value=q.id;$("questionEditorHeading").textContent="Edit selected MCQ";$("editQuestionText").value=q.question_text||"";
- ["A","B","C","D"].forEach((letter,i)=>$("editOption"+letter).value=options[i]||"");$("editCorrectOption").value=String(q.correct_option||0);
- $("editQuestionMarks").value=q.marks||1;$("editQuestionExplanation").value=q.explanation||"";$("saveManagedQuestionBtn").disabled=false;$("deleteManagedQuestionBtn").disabled=false;
-}
-$("loadManagedQuestionsBtn").addEventListener("click",loadManagedQuestions);$("questionSearch").addEventListener("input",renderManagedQuestions);
-$("saveManagedQuestionBtn").addEventListener("click",async()=>{
- const testId=$("manageQuestionTestId").value.trim(),id=$("editQuestionId").value,options=["A","B","C","D"].map(x=>$("editOption"+x).value.trim()).filter(Boolean);
+$("qbCourse").addEventListener("change",loadQbSubjects);$("qbSubject").addEventListener("change",loadQbChapters);$("qbChapter").addEventListener("change",loadQbTests);
+$("loadManagedQuestionsBtn").addEventListener("click",loadManagedQuestions);
+function selectManagedQuestion(q){const options=JSON.parse(q.options_json||"[]");$("editQuestionId").value=q.id;$("questionEditorHeading").textContent="Edit selected MCQ";
+ $("editQuestionText").value=q.question_text||"";["A","B","C","D"].forEach((letter,i)=>$("editOption"+letter).value=options[i]||"");
+ $("editCorrectOption").value=String(q.correct_option||0);$("editQuestionMarks").value=q.marks||1;$("editQuestionExplanation").value=q.explanation||"";
+ $("saveManagedQuestionBtn").disabled=false;$("deleteManagedQuestionBtn").disabled=false}
+$("saveManagedQuestionBtn").addEventListener("click",async()=>{const testId=$("manageQuestionTestId").value,id=$("editQuestionId").value,options=["A","B","C","D"].map(x=>$("editOption"+x).value.trim()).filter(Boolean);
  const payload={questionText:$("editQuestionText").value.trim(),options,correctOption:Number($("editCorrectOption").value),marks:Number($("editQuestionMarks").value)||1,explanation:$("editQuestionExplanation").value.trim()};
- try{await api("/v1/admin/learning/tests/"+encodeURIComponent(testId)+"/questions/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify(payload)});setStatus("managedQuestionStatus","Question updated.","ok");await loadManagedQuestions()}catch(e){setStatus("managedQuestionStatus",e.message,"error")}
-});
-$("deleteManagedQuestionBtn").addEventListener("click",async()=>{
- const testId=$("manageQuestionTestId").value.trim(),id=$("editQuestionId").value;if(!id||!confirm("Is question ko permanently delete karna hai?"))return;
- try{await api("/v1/admin/learning/tests/"+encodeURIComponent(testId)+"/questions/"+encodeURIComponent(id),{method:"DELETE"});$("editQuestionId").value="";$("saveManagedQuestionBtn").disabled=true;$("deleteManagedQuestionBtn").disabled=true;$("questionEditorHeading").textContent="Select a question to edit";setStatus("managedQuestionStatus","Question deleted.","ok");await loadManagedQuestions()}catch(e){setStatus("managedQuestionStatus",e.message,"error")}
-});
-async function loadTestResults(){
- const params=new URLSearchParams();if($("resultTestId").value.trim())params.set("testId",$("resultTestId").value.trim());if($("resultStudentId").value.trim())params.set("studentId",$("resultStudentId").value.trim());params.set("pageSize","100");setStatus("testResultsStatus","Results load ho rahe hain...");
- try{const data=await api("/v1/admin/test-attempts?"+params.toString()),body=$("testResultRows");body.replaceChildren();const rows=data.attempts||[];$("testResultsCount").textContent=(data.total||0)+" attempt(s)";
- if(!rows.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=8;td.className="empty";td.textContent="No test attempts found.";tr.append(td);body.append(tr)}
- rows.forEach(a=>{const tr=document.createElement("tr");[a.student_name+" ("+a.student_email+")",a.test_title,a.status,a.score==null?"—":a.score+" / "+a.total_marks,a.correct_count??"—",a.incorrect_count??"—",a.unanswered_count??"—",a.submitted_at?new Date(a.submitted_at*1000).toLocaleString():"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v??"—");tr.append(td)});body.append(tr)});setStatus("testResultsStatus","Results updated.","ok")
- }catch(e){setStatus("testResultsStatus",e.message,"error")}
-}
-$("loadTestResultsBtn").addEventListener("click",loadTestResults);$("refreshTestResultsBtn").addEventListener("click",loadTestResults);
+ try{await api("/v1/admin/learning/tests/"+encodeURIComponent(testId)+"/questions/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify(payload)});setStatus("managedQuestionStatus","Question updated.","ok");await loadManagedQuestions()}catch(e){setStatus("managedQuestionStatus",e.message,"error")}});
+$("deleteManagedQuestionBtn").addEventListener("click",async()=>{const testId=$("manageQuestionTestId").value,id=$("editQuestionId").value;if(!id||!confirm("Is question ko permanently delete karna hai?"))return;
+ try{await api("/v1/admin/learning/tests/"+encodeURIComponent(testId)+"/questions/"+encodeURIComponent(id),{method:"DELETE"});$("editQuestionId").value="";$("saveManagedQuestionBtn").disabled=true;$("deleteManagedQuestionBtn").disabled=true;$("questionEditorHeading").textContent="Select a question to edit";setStatus("managedQuestionStatus","Question deleted.","ok");await loadManagedQuestions()}catch(e){setStatus("managedQuestionStatus",e.message,"error")}});
+async function loadAnalytics(){const courseId=$("analyticsCourseId").value.trim(),p=new URLSearchParams();if(courseId)p.set("courseId",courseId);setStatus("analyticsStatus","Analytics load ho rahi hai...");
+ try{const d=await api("/v1/admin/test-analytics?"+p.toString()),s=d.summary||{};[["anTests",s.tests],["anAttempts",s.attempts],["anStudents",s.students],["anAverage",s.averagePercentage+"%"],["anPassed",s.passed],["anFailed",s.failed]].forEach(([id,v])=>$(id).textContent=String(v??0));
+ const b=$("analyticsRows");b.replaceChildren();const rows=d.tests||[];if(!rows.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=9;td.className="empty";td.textContent="No published tests found.";tr.append(td);b.append(tr)}
+ rows.forEach(x=>{const tr=document.createElement("tr");[x.title,x.course_title,x.subject_title,x.chapter_title,x.attempts,x.students,(x.average_percentage??0)+"%",x.passed,x.failed].forEach(v=>{const td=document.createElement("td");td.textContent=String(v??0);tr.append(td)});b.append(tr)});setStatus("analyticsStatus","Analytics updated.","ok")}
+ catch(e){setStatus("analyticsStatus",e.message,"error")}}
+$("loadAnalyticsBtn").addEventListener("click",loadAnalytics);$("refreshAnalyticsBtn").addEventListener("click",loadAnalytics);
 let parsedBulkQuestions=[];
 function parseBulkQuestions(){
  const raw=$("bulkQuestions").value.trim();

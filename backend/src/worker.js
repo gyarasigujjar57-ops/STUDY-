@@ -272,7 +272,86 @@ async function handle(request, env) {
   }
 
   
-  // Timetable: admin manages weekly schedule; students see general and enrolled-course entries.
+  
+  // Homework and assignments: admins publish work; students submit one editable response per assignment.
+  if (path === "/v1/admin/assignments" && method === "GET") {
+    if (!adminOnly(session)) return json({error:"FORBIDDEN"},session?403:401);
+    const rows=await env.DB.prepare(`
+      SELECT a.*,c.title AS course_title,
+        (SELECT COUNT(*) FROM assignment_submissions s WHERE s.assignment_id=a.id) AS submission_count
+      FROM assignments a LEFT JOIN courses c ON c.id=a.course_id
+      ORDER BY a.created_at DESC LIMIT 300
+    `).all();
+    return json({assignments:rows.results});
+  }
+  if (path === "/v1/admin/assignments" && method === "POST") {
+    if (!adminOnly(session)) return json({error:"FORBIDDEN"},session?403:401);
+    const data=await body(request), title=text(data.title,120), instructions=text(data.instructions,5000);
+    const courseId=text(data.courseId,64), dueAt=Number(data.dueAt)||null, status=data.status==="published"?"published":"draft";
+    if(title.length<3 || instructions.length<3) return json({error:"INVALID_ASSIGNMENT"},400);
+    if(courseId && !await env.DB.prepare("SELECT id FROM courses WHERE id=?").bind(courseId).first()) return json({error:"COURSE_NOT_FOUND"},404);
+    if(dueAt && (!Number.isInteger(dueAt) || dueAt<Math.floor(Date.now()/1000))) return json({error:"INVALID_DUE_DATE"},400);
+    const id=crypto.randomUUID(),now=Math.floor(Date.now()/1000);
+    await env.DB.prepare("INSERT INTO assignments(id,title,instructions,course_id,due_at,status,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)")
+      .bind(id,title,instructions,courseId||null,dueAt,status,session.user_id,now,now).run();
+    await env.DB.prepare("INSERT INTO audit_events(id,actor_id,action,target_type,target_id,created_at) VALUES(?,?,?,?,?,?)")
+      .bind(crypto.randomUUID(),session.user_id,"assignment.create","assignment",id,now).run();
+    return json({ok:true,id},201);
+  }
+  const assignmentStatusMatch=path.match(/^\/v1\/admin\/assignments\/([a-f0-9-]+)$/i);
+  if (assignmentStatusMatch && method==="PATCH") {
+    if (!adminOnly(session)) return json({error:"FORBIDDEN"},session?403:401);
+    const data=await body(request),status=text(data.status,20);
+    if(!["draft","published","archived"].includes(status)) return json({error:"INVALID_STATUS"},400);
+    const now=Math.floor(Date.now()/1000);
+    const result=await env.DB.prepare("UPDATE assignments SET status=?,updated_at=? WHERE id=?").bind(status,now,assignmentStatusMatch[1]).run();
+    if(!result.meta || result.meta.changes!==1) return json({error:"NOT_FOUND"},404);
+    await env.DB.prepare("INSERT INTO audit_events(id,actor_id,action,target_type,target_id,created_at) VALUES(?,?,?,?,?,?)")
+      .bind(crypto.randomUUID(),session.user_id,"assignment.status","assignment",assignmentStatusMatch[1],now).run();
+    return json({ok:true,status});
+  }
+  const assignmentSubmissionsMatch=path.match(/^\/v1\/admin\/assignments\/([a-f0-9-]+)\/submissions$/i);
+  if (assignmentSubmissionsMatch && method==="GET") {
+    if (!adminOnly(session)) return json({error:"FORBIDDEN"},session?403:401);
+    const rows=await env.DB.prepare(`
+      SELECT s.id,s.response_text,s.submitted_at,u.display_name AS student_name,u.email
+      FROM assignment_submissions s JOIN users u ON u.id=s.student_id
+      WHERE s.assignment_id=? ORDER BY s.submitted_at DESC LIMIT 500
+    `).bind(assignmentSubmissionsMatch[1]).all();
+    return json({submissions:rows.results});
+  }
+  if (path === "/v1/assignments" && method === "GET") {
+    if (!session) return json({error:"UNAUTHENTICATED"},401);
+    if (session.role!=="student") return json({error:"STUDENT_ONLY"},403);
+    const rows=await env.DB.prepare(`
+      SELECT a.id,a.title,a.instructions,a.due_at,a.created_at,c.title AS course_title,
+        s.id AS submission_id,s.response_text,s.submitted_at
+      FROM assignments a LEFT JOIN courses c ON c.id=a.course_id
+      LEFT JOIN assignment_submissions s ON s.assignment_id=a.id AND s.student_id=?
+      WHERE a.status='published' AND (a.course_id IS NULL OR EXISTS (
+        SELECT 1 FROM course_enrollments e WHERE e.student_id=? AND e.course_id=a.course_id AND e.status='active'
+      ))
+      ORDER BY CASE WHEN a.due_at IS NULL THEN 1 ELSE 0 END,a.due_at ASC,a.created_at DESC LIMIT 300
+    `).bind(session.user_id,session.user_id).all();
+    return json({assignments:rows.results});
+  }
+  const submitAssignmentMatch=path.match(/^\/v1\/assignments\/([a-f0-9-]+)\/submit$/i);
+  if (submitAssignmentMatch && method==="POST") {
+    if (!session) return json({error:"UNAUTHENTICATED"},401);
+    if (session.role!=="student") return json({error:"STUDENT_ONLY"},403);
+    const data=await body(request),responseText=text(data.responseText,5000),id=submitAssignmentMatch[1],now=Math.floor(Date.now()/1000);
+    if(responseText.length<2) return json({error:"RESPONSE_TOO_SHORT"},400);
+    const assignment=await env.DB.prepare("SELECT id,due_at FROM assignments WHERE id=? AND status='published' AND (course_id IS NULL OR EXISTS (SELECT 1 FROM course_enrollments e WHERE e.student_id=? AND e.course_id=assignments.course_id AND e.status='active'))").bind(id,session.user_id).first();
+    if(!assignment) return json({error:"NOT_FOUND"},404);
+    if(assignment.due_at && assignment.due_at<now) return json({error:"DEADLINE_PASSED"},409);
+    const submissionId=crypto.randomUUID();
+    await env.DB.prepare(`INSERT INTO assignment_submissions(id,assignment_id,student_id,response_text,submitted_at)
+      VALUES(?,?,?,?,?) ON CONFLICT(assignment_id,student_id) DO UPDATE SET response_text=excluded.response_text,submitted_at=excluded.submitted_at`)
+      .bind(submissionId,id,session.user_id,responseText,now).run();
+    return json({ok:true,submittedAt:now});
+  }
+
+// Timetable: admin manages weekly schedule; students see general and enrolled-course entries.
   if (path === "/v1/admin/timetable" && method === "GET") {
     if (!adminOnly(session)) return json({error:"FORBIDDEN"}, session ? 403 : 401);
     const rows = await env.DB.prepare("SELECT t.*,c.title AS course_title FROM timetable_entries t LEFT JOIN courses c ON c.id=t.course_id ORDER BY t.day_of_week,t.start_time LIMIT 500").all();

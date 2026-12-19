@@ -333,7 +333,7 @@ async function handle(request, env) {
   if (path === "/v1/admin/attendance/sessions" && method === "POST") {
     if (!adminOnly(session)) return json({error:"FORBIDDEN"}, session ? 403 : 401);
     const data=await body(request), title=text(data.title,120), date=text(data.date,10), courseId=text(data.courseId,64);
-    if(title.length<3 || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || Number.isNaN(Date.parse(date+"T00:00:00Z"))) return json({error:"INVALID_ATTENDANCE_SESSION"},400);
+    if(title.length<3 || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date+"T00:00:00Z"))) return json({error:"INVALID_ATTENDANCE_SESSION"},400);
     if(courseId && !await env.DB.prepare("SELECT id FROM courses WHERE id=?").bind(courseId).first()) return json({error:"COURSE_NOT_FOUND"},404);
     const id=crypto.randomUUID(), now=Math.floor(Date.now()/1000);
     await env.DB.prepare("INSERT INTO attendance_sessions(id,title,session_date,course_id,created_by,created_at) VALUES(?,?,?,?,?,?)")
@@ -342,7 +342,7 @@ async function handle(request, env) {
       .bind(crypto.randomUUID(),session.user_id,"attendance.session.create","attendance_session",id,now).run();
     return json({ok:true,id},201);
   }
-  const attendanceRoster=path.match(/^\\/v1\\/admin\\/attendance\\/sessions\\/([a-f0-9-]+)\\/roster$/i);
+  const attendanceRoster=path.match(/^\/v1\/admin\/attendance\/sessions\/([a-f0-9-]+)\/roster$/i);
   if (attendanceRoster && method==="GET") {
     if (!adminOnly(session)) return json({error:"FORBIDDEN"}, session ? 403 : 401);
     const sid=attendanceRoster[1];
@@ -359,7 +359,7 @@ async function handle(request, env) {
     `).bind(sid,sessionRow.course_id,sessionRow.course_id).all();
     return json({students:rows.results});
   }
-  const attendanceSave=path.match(/^\\/v1\\/admin\\/attendance\\/sessions\\/([a-f0-9-]+)\\/records$/i);
+  const attendanceSave=path.match(/^\/v1\/admin\/attendance\/sessions\/([a-f0-9-]+)\/records$/i);
   if (attendanceSave && method==="PUT") {
     if (!adminOnly(session)) return json({error:"FORBIDDEN"}, session ? 403 : 401);
     const sid=attendanceSave[1], data=await body(request), records=Array.isArray(data.records)?data.records:[];

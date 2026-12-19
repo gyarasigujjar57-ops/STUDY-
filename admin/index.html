@@ -124,7 +124,35 @@ button,input,textarea,select{font:inherit}.shell{max-width:1500px;margin:auto;pa
 </div>
 <div class="card tablewrap" style="margin-top:16px"><table class="table"><thead><tr><th>BOOK</th><th>CATEGORY</th><th>STATUS</th><th>ACCESS</th><th>ACTIONS</th></tr></thead><tbody id="bookRows"><tr><td colspan="5" class="empty">Books will load after admin sign-in.</td></tr></tbody></table></div>
 </section>
-<section class="page" id="page-questionbank"><div class="page-head"><div><h2>Question Bank</h2><p>Bulk MCQ import workspace.</p></div></div><div class="card"><h3 class="section-title">Bulk MCQ Import</h3><p class="muted">Bulk import currently lives in Learning Content Studio. Question listing, search, edit and delete APIs are not yet implemented.</p><button class="btn" data-go="learning">Open Learning Content</button></div></section><section class="page" id="page-tests"><div class="page-head"><div><h2>Tests & Results</h2><p>Test setup and student result management.</p></div></div><div class="card"><p class="muted">Test configuration is available while creating a test in Learning Content Studio. Student attempts and result analytics backend are not yet implemented.</p></div></section><section class="page" id="page-students">
+<section class="page" id="page-questionbank">
+<div class="page-head"><div><h2>Question Bank</h2><p>Search, review, edit and remove MCQs linked to a test.</p></div></div>
+<div class="card">
+<div class="row"><div class="field" style="flex:1"><label for="manageQuestionTestId">Test ID</label><input class="input" id="manageQuestionTestId" placeholder="Paste test ID"></div><button class="btn secondary" id="loadManagedQuestionsBtn">Load questions</button></div>
+<div class="field"><label for="questionSearch">Search question text</label><input class="input" id="questionSearch" placeholder="Type a keyword"></div>
+<div class="tablewrap"><table class="table" style="min-width:700px"><thead><tr><th>QUESTION</th><th>OPTIONS</th><th>ANSWER</th><th>MARKS</th><th>ACTIONS</th></tr></thead><tbody id="managedQuestionRows"><tr><td colspan="5" class="empty">Enter a Test ID to load questions.</td></tr></tbody></table></div>
+<div class="status" id="managedQuestionStatus"></div>
+</div>
+<div class="card" style="margin-top:16px">
+<div class="eyebrow">QUESTION EDITOR</div><h3 class="section-title" id="questionEditorHeading">Select a question to edit</h3>
+<input type="hidden" id="editQuestionId">
+<div class="field wide"><label>Question</label><textarea class="input" id="editQuestionText" maxlength="4000"></textarea></div>
+<div class="editor">
+<div class="field"><label>Option A</label><input class="input" id="editOptionA" maxlength="500"></div><div class="field"><label>Option B</label><input class="input" id="editOptionB" maxlength="500"></div>
+<div class="field"><label>Option C</label><input class="input" id="editOptionC" maxlength="500"></div><div class="field"><label>Option D</label><input class="input" id="editOptionD" maxlength="500"></div>
+<div class="field"><label>Correct option</label><select class="input" id="editCorrectOption"><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select></div>
+<div class="field"><label>Marks</label><input class="input" id="editQuestionMarks" type="number" min="1" max="1000" value="1"></div>
+<div class="field wide"><label>Explanation</label><textarea class="input" id="editQuestionExplanation" maxlength="3000"></textarea></div>
+</div>
+<div class="row"><button class="btn" id="saveManagedQuestionBtn" disabled>Save changes</button><button class="btn danger" id="deleteManagedQuestionBtn" disabled>Delete question</button></div>
+</div>
+</section><section class="page" id="page-tests">
+<div class="page-head"><div><h2>Tests & Results</h2><p>Review student attempts, marks and completion status.</p></div><button class="btn secondary" id="refreshTestResultsBtn">Refresh results</button></div>
+<div class="card">
+<div class="editor"><div class="field"><label>Filter by Test ID (optional)</label><input class="input" id="resultTestId" placeholder="Test ID"></div><div class="field"><label>Filter by Student ID (optional)</label><input class="input" id="resultStudentId" placeholder="Student ID"></div></div>
+<div class="row"><button class="btn" id="loadTestResultsBtn">Load results</button><span class="muted" id="testResultsCount">No results loaded</span></div>
+<div class="tablewrap" style="margin-top:14px"><table class="table" style="min-width:850px"><thead><tr><th>STUDENT</th><th>TEST</th><th>STATUS</th><th>SCORE</th><th>RIGHT</th><th>WRONG</th><th>SKIPPED</th><th>SUBMITTED</th></tr></thead><tbody id="testResultRows"><tr><td colspan="8" class="empty">Load results after admin sign-in.</td></tr></tbody></table></div>
+<div class="status" id="testResultsStatus"></div>
+</div></section><section class="page" id="page-students">
 <div class="page-head"><div><h2>Students</h2><p>Invite learners with one-time registration codes.</p></div></div>
 <div class="card">
 <div class="eyebrow">SECURE STUDENT INVITATION</div><h3 class="section-title">Create student invitation</h3>

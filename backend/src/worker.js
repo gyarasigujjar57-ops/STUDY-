@@ -233,7 +233,7 @@ async function handle(request, env) {
     return json({ tests: rows.results });
   }
 
-  const studentTest = path.match(/^\\/v1\\/tests\\/([a-f0-9-]+)$/i);
+  const studentTest = path.match(/^\/v1\/tests\/([a-f0-9-]+)$/i);
   if (studentTest && method === "GET") {
     if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
     const testId = studentTest[1];
@@ -253,7 +253,7 @@ async function handle(request, env) {
     return json({ test, questions: questions.results.map(q => ({...q, options: JSON.parse(q.options_json || "[]")})) });
   }
 
-  const testAttemptStart = path.match(/^\\/v1\\/tests\\/([a-f0-9-]+)\\/attempts$/i);
+  const testAttemptStart = path.match(/^\/v1\/tests\/([a-f0-9-]+)\/attempts$/i);
   if (testAttemptStart && method === "POST") {
     if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
     const testId = testAttemptStart[1], now = Math.floor(Date.now()/1000);
@@ -280,7 +280,7 @@ async function handle(request, env) {
     return json({ attemptId,startedAt:now,questionCount:Number(questionCount.total) },201);
   }
 
-  const testAttemptSubmit = path.match(/^\\/v1\\/tests\\/([a-f0-9-]+)\\/attempts\\/([a-f0-9-]+)\\/submit$/i);
+  const testAttemptSubmit = path.match(/^\/v1\/tests\/([a-f0-9-]+)\/attempts\/([a-f0-9-]+)\/submit$/i);
   if (testAttemptSubmit && method === "POST") {
     if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
     const testId=testAttemptSubmit[1],attemptId=testAttemptSubmit[2],data=await body(request),now=Math.floor(Date.now()/1000);
@@ -342,7 +342,7 @@ async function handle(request, env) {
     await env.DB.prepare("INSERT INTO audit_events(id,actor_id,action,target_type,target_id,created_at) VALUES(?,?,?,?,?,?)").bind(crypto.randomUUID(),session.user_id,"library.book.create","library_book",id,now).run();
     return json({id,status:"draft"},201);
   }
-  const bookStatus=path.match(/^\\/v1\\/admin\\/library\\/books\\/([a-f0-9-]+)$/i);
+  const bookStatus=path.match(/^\/v1\/admin\/library\/books\/([a-f0-9-]+)$/i);
   if(bookStatus&&method==="PATCH"){
     if(!adminOnly(session)) return json({error:"FORBIDDEN"},session?403:401);
     const data=await body(request),id=bookStatus[1],status=text(data.status,20);

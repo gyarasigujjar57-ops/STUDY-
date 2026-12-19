@@ -216,7 +216,7 @@ private fun StudyWorldApp() {
                 } else {
                     when (selectedTab) {
                         "Home" -> HomeDashboard(userName = session.user.displayName, onModuleClick = { selectedModule = it })
-                        "Courses" -> RemoteCoursesScreen()
+                        "Courses" -> RemoteCoursesScreen(accessToken = session.accessToken)
                         "Saved" -> SimpleInfoScreen(
                             title = "Your Saved Space",
                             subtitle = "Bookmarks and saved lessons will appear here when content is connected."

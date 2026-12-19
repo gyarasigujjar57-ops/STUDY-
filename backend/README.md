@@ -4,7 +4,7 @@ The first backend slice is deployed. `src/worker.js` is the JavaScript entrypoin
 
 ## Included
 - Admin bootstrap protected by a server-side `BOOTSTRAP_SECRET`; it closes after the first admin/owner exists.
-- Email/password login with PBKDF2-HMAC-SHA-256 password hashing (600,000 iterations), opaque random access/refresh tokens, hashed token storage and refresh rotation.
+- Email/password login with PBKDF2-HMAC-SHA-256 password hashing (100,000 iterations, the observed Workers Web Crypto runtime ceiling) with a required server-side `PASSWORD_PEPPER`, opaque random access/refresh tokens, hashed token storage and conditional refresh-token rotation.
 - Login attempt throttling stored in D1.
 - Authenticated `/v1/me`.
 - Admin-only course list/create/update/archive endpoint. New courses start as drafts.
@@ -17,7 +17,7 @@ The first backend slice is deployed. `src/worker.js` is the JavaScript entrypoin
 1. Create a Cloudflare D1 database in your Cloudflare account.
 2. Apply `migrations/0001_initial.sql` to that database.
 3. Bind the database as `DB` on the Worker.
-4. Add `BOOTSTRAP_SECRET` as a Worker secret. Never commit it or put it in the Android app.
+4. Add `BOOTSTRAP_SECRET` and `PASSWORD_PEPPER` as Worker secrets. Never commit them or put them in the Android app. The deployed Worker currently has both secret bindings; do not replace `PASSWORD_PEPPER` after creating accounts, or existing password hashes will no longer verify.
 5. Set `ADMIN_ORIGIN` to the exact HTTPS origin serving the admin panel.
 6. Deploy the Worker and verify `GET /health`.
 
@@ -45,13 +45,13 @@ The endpoint creates the first owner only. It returns access and refresh tokens;
 - Keep bootstrap secret server-side; use it once, then rotate/remove it from Worker secrets.
 - Login throttling here is a baseline per IP+email key; add Cloudflare rate limiting/WAF before public production use.
 - Add verified email/password recovery, student registration/invitations, role-management UI, batch scoping, content/test endpoints and automated security tests before opening to students.
-- `admin/index.html` and the Android Courses tab are wired to the deployed API. The Admin API URL and Android API URL are preconfigured in source. The Owner setup remains blocked until `BOOTSTRAP_SECRET` is added.
+- `admin/index.html` and the Android Courses tab are wired to the deployed API. The Admin API URL and Android API URL are preconfigured in source. The Owner setup is not yet verified; the existing `BOOTSTRAP_SECRET` value has not been validated by a successful HTTP bootstrap test.
 - Cloudflare free-tier limits and availability can change; no unlimited/free-forever hosting promise is made.
 
 
 ## Client connection steps
 1. Open `https://drs-study-world-admin.pages.dev`.
-2. Add the Worker secret `BOOTSTRAP_SECRET` in Cloudflare Dashboard (Workers & Pages → `drs-study-world-api` → Settings → Variables and Secrets → Add secret).
+2. Confirm the existing Worker secrets `BOOTSTRAP_SECRET` and `PASSWORD_PEPPER` are present. Do not change `PASSWORD_PEPPER` after any account is created.
 3. Use the Admin page First-time Owner Setup form to create the Owner account. Choose a strong password yourself; do not send it to anyone.
 4. Sign in, create a course as Draft, then edit it to Published.
 5. Android > Courses is preconfigured to call `GET /v1/courses`; after the app is built and installed, confirm the published course appears. Draft and Archived courses must not appear.

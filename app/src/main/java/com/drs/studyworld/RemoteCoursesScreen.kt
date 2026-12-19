@@ -195,7 +195,20 @@ private fun RemoteCurriculumScreen(baseUrl: String, course: PublishedCourse, acc
     var subjects by remember(course.id) { mutableStateOf<List<CurriculumSubject>>(emptyList()) }
     var loading by remember(course.id) { mutableStateOf(true) }
     var message by remember(course.id) { mutableStateOf("Syllabus load ho raha hai...") }
+    var videoUrl by remember(course.id) { mutableStateOf<String?>(null) }
+    var videoTitle by remember(course.id) { mutableStateOf("") }
+    var pdfUrl by remember(course.id) { mutableStateOf<String?>(null) }
+    var pdfTitle by remember(course.id) { mutableStateOf("") }
     val context = LocalContext.current
+
+    if (videoUrl != null) {
+        StudyVideoPlayer(videoUrl!!, videoTitle) { videoUrl = null }
+        return
+    }
+    if (pdfUrl != null) {
+        StudyPdfViewer(pdfUrl!!, pdfTitle) { pdfUrl = null }
+        return
+    }
 
     LaunchedEffect(course.id, baseUrl) {
         loading = true
@@ -219,8 +232,23 @@ private fun RemoteCurriculumScreen(baseUrl: String, course: PublishedCourse, acc
                         Text(subject.title, color = Color(0xFFE8C36A), fontSize = 17.sp)
                         subject.chapters.forEach { chapter ->
                             Text("• " + chapter.title, color = Color(0xFFF4F7FC), fontSize = 14.sp)
-                            chapter.lessons.forEach { lesson -> Text("  ▶ " + lesson.title + if (lesson.url.isBlank()) " • Link pending" else " • Play", color = Color(0xFF9BD9FF), fontSize = 12.sp, modifier = Modifier.clickable(enabled = lesson.url.startsWith("https://")) { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(lesson.url))) }) }
-                            chapter.resources.forEach { resource -> Text("  ▤ " + resource.title + if (resource.url.isBlank()) " • File pending" else " • Open " + resource.type.uppercase(), color = Color(0xFF83E0BB), fontSize = 12.sp, modifier = Modifier.clickable(enabled = resource.url.startsWith("https://")) { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(resource.url))) }) }
+                            chapter.lessons.forEach { lesson ->
+                                val isYoutube = lesson.url.contains("youtube.com/") || lesson.url.contains("youtu.be/")
+                                Text("  ▶ " + lesson.title + if (lesson.url.isBlank()) " • Link pending" else " • Play", color = Color(0xFF9BD9FF), fontSize = 12.sp,
+                                    modifier = Modifier.clickable(enabled = lesson.url.startsWith("https://")) {
+                                        videoTitle = lesson.title
+                                        if (isYoutube) context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(lesson.url)))
+                                        else videoUrl = lesson.url
+                                    })
+                            }
+                            chapter.resources.forEach { resource ->
+                                val isPdf = resource.type.equals("pdf", true) || resource.url.substringBefore('?').endsWith(".pdf", true)
+                                Text("  ▤ " + resource.title + if (resource.url.isBlank()) " • File pending" else " • Open " + resource.type.uppercase(), color = Color(0xFF83E0BB), fontSize = 12.sp,
+                                    modifier = Modifier.clickable(enabled = resource.url.startsWith("https://")) {
+                                        if (isPdf) { pdfTitle = resource.title; pdfUrl = resource.url }
+                                        else context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(resource.url)))
+                                    })
+                            }
                             chapter.tests.forEach { Text("  ✦ " + it.title, color = Color(0xFFFFB4C0), fontSize = 12.sp) }
                         }
                     }

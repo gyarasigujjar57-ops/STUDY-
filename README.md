@@ -16,6 +16,7 @@ An offline-first, admin-managed study platform for Android.
 - Admin: static web dashboard in `admin/index.html`; signs in through the Worker API and manages courses.
 - Backend: Cloudflare Worker API + D1 for the current implementation; keep the API boundary replaceable.
 - Video: external streaming/CDN URL configured by admin; enforce authorized playback where supported.
+- Zero-cost content mode: Admin stores HTTPS video/PDF/notes links only; media bytes are hosted by the external provider, not D1/R2. No media-upload route or automatic paid storage is enabled. External providers may impose their own quotas, access rules and availability limits.
 
 ## Development phases
 1. Android shell and navigation.

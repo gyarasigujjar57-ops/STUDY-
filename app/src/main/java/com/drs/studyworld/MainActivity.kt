@@ -162,6 +162,9 @@ private fun StudyWorldApp() {
     } else if (activeSession == null) {
         LoginScreen(onAuthenticated = { store.save(it); activeSession = it })
     } else {
+    var selectedTab by remember { mutableStateOf("Home") }
+    var selectedModule by remember { mutableStateOf<StudyModule?>(null) }
+
     Scaffold(
         containerColor = Night,
         bottomBar = {

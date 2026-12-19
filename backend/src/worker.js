@@ -223,6 +223,26 @@ async function handle(request, env) {
     return json({ id, kind, status: "draft" }, 201);
   }
 
+  const questionRoute = path.match(/^\/v1\/admin\/learning\/tests\/([a-f0-9-]+)\/questions$/i);
+  if (questionRoute && (method === "GET" || method === "POST")) {
+    if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);
+    const testId = questionRoute[1];
+    const test = await env.DB.prepare("SELECT id FROM tests WHERE id=?").bind(testId).first();
+    if (!test) return json({ error: "TEST_NOT_FOUND" }, 404);
+    if (method === "GET") {
+      const rows = await env.DB.prepare("SELECT id,question_text,options_json,correct_option,explanation,marks,sort_order FROM test_questions WHERE test_id=? ORDER BY sort_order,id").bind(testId).all();
+      return json({ questions: rows.results });
+    }
+    const data = await body(request), questionText = text(data.questionText, 4000);
+    const options = Array.isArray(data.options) ? data.options.map(x => text(x, 500)).filter(Boolean) : [];
+    const correct = Number(data.correctOption), marks = Math.max(1, Math.min(1000, Number(data.marks)||1));
+    if (questionText.length < 3 || options.length < 2 || options.length > 6 || !Number.isInteger(correct) || correct < 0 || correct >= options.length) return json({ error: "INVALID_QUESTION", message: "Question, 2-6 options and a valid correct option are required." }, 400);
+    const id = crypto.randomUUID(), now = Math.floor(Date.now()/1000);
+    await env.DB.prepare("INSERT INTO test_questions(id,test_id,question_text,options_json,correct_option,explanation,marks,sort_order) VALUES(?,?,?,?,?,?,?,?)").bind(id,testId,questionText,JSON.stringify(options),correct,text(data.explanation,3000),marks,Math.max(0,Math.min(100000,Number(data.sortOrder)||0))).run();
+    await env.DB.prepare("UPDATE tests SET updated_at=? WHERE id=?").bind(now,testId).run();
+    return json({ id, testId }, 201);
+  }
+
   const learningPublish = path.match(/^\/v1\/admin\/learning\/(subjects|chapters|lessons|resources|tests)\/([a-f0-9-]+)$/i);
   if (learningPublish && method === "PATCH") {
     if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);

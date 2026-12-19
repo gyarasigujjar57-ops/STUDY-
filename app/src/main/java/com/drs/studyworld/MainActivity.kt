@@ -91,6 +91,7 @@ import androidx.compose.ui.unit.sp
 import com.drs.studyworld.core.auth.AuthHttpRepository
 import com.drs.studyworld.core.auth.LoginRequest
 import com.drs.studyworld.core.auth.AuthUser
+import com.drs.studyworld.core.auth.AuthSession
 import com.drs.studyworld.core.auth.AuthSessionStore
 import kotlinx.coroutines.launch
 
@@ -143,9 +144,24 @@ private data class BottomDestination(val label: String, val icon: ImageVector)
 
 @Composable
 private fun StudyWorldApp() {
-    var selectedTab by remember { mutableStateOf("Home") }
-    var selectedModule by remember { mutableStateOf<StudyModule?>(null) }
-
+    val context = LocalContext.current
+    val store = remember { AuthSessionStore(context) }
+    var activeSession by remember { mutableStateOf<AuthSession?>(null) }
+    var checking by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        val saved = store.load()
+        if (saved != null) {
+            AuthHttpRepository().refresh(saved.refreshToken)
+                .onSuccess { refreshed -> store.save(refreshed); activeSession = refreshed }
+                .onFailure { store.clear() }
+        }
+        checking = false
+    }
+    if (checking) {
+        Box(Modifier.fillMaxSize().background(Night), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ElectricBlue) }
+    } else if (activeSession == null) {
+        LoginScreen(onAuthenticated = { store.save(it); activeSession = it })
+    } else {
     Scaffold(
         containerColor = Night,
         bottomBar = {
@@ -201,11 +217,12 @@ private fun StudyWorldApp() {
                             title = "Your Saved Space",
                             subtitle = "Bookmarks and saved lessons will appear here when content is connected."
                         )
-                        else -> ProfileScreen()
+                        else -> ProfileScreen(onSignedOut = { store.clear(); activeSession = null })
                     }
                 }
             }
         }
+    }
     }
 }
 
@@ -444,7 +461,7 @@ private fun ModuleDetailScreen(module: StudyModule, onBack: () -> Unit) {
 
 
 @Composable
-private fun LoginScreen() {
+private fun LoginScreen(onAuthenticated: (AuthSession) -> Unit = {}) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var invitationToken by remember { mutableStateOf("") }
@@ -467,6 +484,7 @@ private fun LoginScreen() {
                     sessionStore.save(refreshed)
                     signedInAs = refreshed.user.displayName
                     message = "Session restored."
+                    onAuthenticated(refreshed)
                 }
                 .onFailure {
                     sessionStore.clear()
@@ -501,6 +519,7 @@ private fun LoginScreen() {
                                 sessionStore.save(session)
                                 signedInAs = session.user.displayName
                                 message = "Student account created. Role: student"
+                                onAuthenticated(session)
                                 password = ""
                                 confirmPassword = ""
                                 invitationToken = ""
@@ -529,7 +548,8 @@ private fun LoginScreen() {
                             result.onSuccess { session ->
                                 sessionStore.save(session)
                                 signedInAs = session.user.displayName
-                                message = "Signed in successfully. Role: ${session.user.roles.joinToString()}"
+                                message = "Signed in successfully."
+                                onAuthenticated(session)
                                 password = ""
                             }.onFailure { error ->
                                 message = error.message ?: "Login nahi ho paya. Dobara try karein."
@@ -564,7 +584,7 @@ private fun LoginScreen() {
 }
 
 @Composable
-private fun ProfileScreen() {
+private fun ProfileScreen(onSignedOut: () -> Unit = {}) {
     val context = LocalContext.current
     val sessionStore = remember { AuthSessionStore(context) }
     val authRepository = remember { AuthHttpRepository() }
@@ -662,6 +682,7 @@ private fun ProfileScreen() {
                         user = null
                         busy = false
                         message = "Sign out ho gaya."
+                        onSignedOut()
                     }
                 },
                 modifier = Modifier.fillMaxWidth()

@@ -1,6 +1,7 @@
 package com.drs.studyworld
 
 import android.content.Context
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -69,6 +70,12 @@ fun RemoteCoursesScreen() {
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Cloudflare Worker URL set karke Save & Connect dabayein.") }
     var refreshTrigger by remember { mutableStateOf(0) }
+    var selectedCourse by remember { mutableStateOf<PublishedCourse?>(null) }
+
+    if (selectedCourse != null) {
+        RemoteCurriculumScreen(baseUrl = endpoint, course = selectedCourse!!, onBack = { selectedCourse = null })
+        return
+    }
 
     fun loadCourses() {
         val clean = endpointInput.trim().trimEnd('/')
@@ -115,7 +122,7 @@ fun RemoteCoursesScreen() {
         Text(message, color = Color(0xFF9BAFC7), fontSize = 12.sp)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(courses, key = { it.id }) { course ->
-                Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF101F33))) {
+                Card(modifier = Modifier.clickable { selectedCourse = course }, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF101F33))) {
                     Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
                         Text(course.title, color = Color(0xFFF4F7FC), fontSize = 16.sp)
                         Spacer(Modifier.height(5.dp))
@@ -124,6 +131,92 @@ fun RemoteCoursesScreen() {
                             color = Color(0xFF9BAFC7),
                             fontSize = 12.sp
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+private data class CurriculumItem(val id: String, val title: String, val description: String = "")
+private data class CurriculumChapter(
+    val id: String, val title: String, val lessons: List<CurriculumItem>,
+    val resources: List<CurriculumItem>, val tests: List<CurriculumItem>
+)
+private data class CurriculumSubject(val id: String, val title: String, val chapters: List<CurriculumChapter>)
+
+private suspend fun fetchCurriculum(baseUrl: String, courseId: String): List<CurriculumSubject> = withContext(Dispatchers.IO) {
+    val connection = URL(baseUrl.trimEnd('/') + "/v1/learning/courses/" + courseId).openConnection() as HttpURLConnection
+    try {
+        connection.requestMethod = "GET"
+        connection.connectTimeout = 10000
+        connection.readTimeout = 10000
+        connection.setRequestProperty("Accept", "application/json")
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+        val payload = stream.bufferedReader().use { it.readText() }
+        if (code !in 200..299) error("Server returned HTTP " + code)
+        val subjects = JSONObject(payload).optJSONArray("subjects") ?: return@withContext emptyList()
+        buildList {
+            for (i in 0 until subjects.length()) {
+                val s = subjects.optJSONObject(i) ?: continue
+                val chaptersJson = s.optJSONArray("chapters")
+                val chapters = buildList {
+                    for (j in 0 until (chaptersJson?.length() ?: 0)) {
+                        val ch = chaptersJson?.optJSONObject(j) ?: continue
+                        fun items(key: String, titleKey: String = "title"): List<CurriculumItem> {
+                            val array = ch.optJSONArray(key) ?: return emptyList()
+                            return buildList {
+                                for (k in 0 until array.length()) {
+                                    val item = array.optJSONObject(k) ?: continue
+                                    add(CurriculumItem(item.optString("id"), item.optString(titleKey), item.optString("description")))
+                                }
+                            }
+                        }
+                        add(CurriculumChapter(ch.optString("id"), ch.optString("title"), items("lessons"), items("resources"), items("tests")))
+                    }
+                }
+                add(CurriculumSubject(s.optString("id"), s.optString("title"), chapters))
+            }
+        }
+    } finally {
+        connection.disconnect()
+    }
+}
+
+@Composable
+private fun RemoteCurriculumScreen(baseUrl: String, course: PublishedCourse, onBack: () -> Unit) {
+    var subjects by remember(course.id) { mutableStateOf<List<CurriculumSubject>>(emptyList()) }
+    var loading by remember(course.id) { mutableStateOf(true) }
+    var message by remember(course.id) { mutableStateOf("Syllabus load ho raha hai...") }
+
+    LaunchedEffect(course.id, baseUrl) {
+        loading = true
+        try {
+            subjects = fetchCurriculum(baseUrl, course.id)
+            message = if (subjects.isEmpty()) "Is course me abhi published syllabus nahi hai." else "Published syllabus"
+        } catch (e: Exception) {
+            message = "Load nahi hua: " + (e.message ?: "Network error")
+        } finally { loading = false }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Button(onClick = onBack) { Text("← Courses par wapas") }
+        Text(course.title, color = Color(0xFFF4F7FC), fontSize = 23.sp)
+        Text(message, color = Color(0xFF9BAFC7), fontSize = 12.sp)
+        if (loading) CircularProgressIndicator()
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(subjects, key = { it.id }) { subject ->
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF142943))) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(subject.title, color = Color(0xFFE8C36A), fontSize = 17.sp)
+                        subject.chapters.forEach { chapter ->
+                            Text("• " + chapter.title, color = Color(0xFFF4F7FC), fontSize = 14.sp)
+                            chapter.lessons.forEach { Text("  ▶ " + it.title, color = Color(0xFF9BD9FF), fontSize = 12.sp) }
+                            chapter.resources.forEach { Text("  ▤ " + it.title, color = Color(0xFF83E0BB), fontSize = 12.sp) }
+                            chapter.tests.forEach { Text("  ✦ " + it.title, color = Color(0xFFFFB4C0), fontSize = 12.sp) }
+                        }
                     }
                 }
             }

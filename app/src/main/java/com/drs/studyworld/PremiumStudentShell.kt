@@ -149,14 +149,14 @@ fun PremiumStudentShell(session: AuthSession, onSignOut: () -> Unit) {
                 label = "premium-feature-navigation"
             ) { feature ->
                 if (feature != null) {
-                    if (feature.title == "Announcements") AnnouncementsScreen(accessToken = session.accessToken) else FeatureOverview(feature = feature, onBack = { openedFeature = null })
+                    when (feature.title) { "Announcements" -> AnnouncementsScreen(accessToken = session.accessToken); "Timetable" -> StudentTimetableScreen(accessToken = session.accessToken); else -> FeatureOverview(feature = feature, onBack = { openedFeature = null }) }
                 } else {
                     when (area) {
                         MainArea.HOME -> PremiumHome(
                             userName = session.user.displayName,
                             searchText = searchText,
                             onSearchChange = { searchText = it },
-                            onFeatureClick = { feature -> if (feature.title == "Announcements") { openedFeature = feature } else { area = feature.area; openedFeature = null } },
+                            onFeatureClick = { feature -> if (feature.title == "Announcements" || feature.title == "Timetable") { openedFeature = feature } else { area = feature.area; openedFeature = null } },
                             onAreaClick = { area = it }
                         )
                         MainArea.LEARN -> RemoteCoursesScreen(accessToken = session.accessToken)

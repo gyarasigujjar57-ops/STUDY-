@@ -111,7 +111,8 @@ private val learningFeatures = listOf(
     LearningFeature("Saved Material", "Your bookmarks and saved items", Icons.Rounded.Bookmark, Color(0xFFB39BFF), MainArea.LIBRARY),
     LearningFeature("Timetable", "Your study schedule", Icons.Rounded.CalendarMonth, PremiumGold, MainArea.HOME),
     LearningFeature("Revision", "Revision tools and practice", Icons.Rounded.Timelapse, PremiumBlue, MainArea.HOME),
-    LearningFeature("Announcements", "Important updates from your institute", Icons.Rounded.Notifications, PremiumGold, MainArea.HOME)
+    LearningFeature("Announcements", "Important updates from your institute", Icons.Rounded.Notifications, PremiumGold, MainArea.HOME),
+    LearningFeature("Attendance", "Your class attendance and history", Icons.Rounded.CheckCircle, Color(0xFF72D6AD), MainArea.HOME)
 )
 
 @Composable
@@ -149,14 +150,14 @@ fun PremiumStudentShell(session: AuthSession, onSignOut: () -> Unit) {
                 label = "premium-feature-navigation"
             ) { feature ->
                 if (feature != null) {
-                    when (feature.title) { "Announcements" -> AnnouncementsScreen(accessToken = session.accessToken); "Timetable" -> StudentTimetableScreen(accessToken = session.accessToken); else -> FeatureOverview(feature = feature, onBack = { openedFeature = null }) }
+                    when (feature.title) { "Announcements" -> AnnouncementsScreen(accessToken = session.accessToken); "Timetable" -> StudentTimetableScreen(accessToken = session.accessToken); "Attendance" -> StudentAttendanceScreen(accessToken = session.accessToken); else -> FeatureOverview(feature = feature, onBack = { openedFeature = null }) }
                 } else {
                     when (area) {
                         MainArea.HOME -> PremiumHome(
                             userName = session.user.displayName,
                             searchText = searchText,
                             onSearchChange = { searchText = it },
-                            onFeatureClick = { feature -> if (feature.title == "Announcements" || feature.title == "Timetable") { openedFeature = feature } else { area = feature.area; openedFeature = null } },
+                            onFeatureClick = { feature -> if (feature.title == "Announcements" || feature.title == "Timetable" || feature.title == "Attendance") { openedFeature = feature } else { area = feature.area; openedFeature = null } },
                             onAreaClick = { area = it }
                         )
                         MainArea.LEARN -> RemoteCoursesScreen(accessToken = session.accessToken)

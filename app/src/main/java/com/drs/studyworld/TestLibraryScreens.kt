@@ -154,7 +154,6 @@ fun TestCenterScreen(accessToken: String) {
     var error by remember { mutableStateOf("") }
     var remaining by remember { mutableIntStateOf(0) }
     var questionIndex by remember { mutableIntStateOf(0) }
-    var showHistory by remember { mutableStateOf(false) }
     var syncLabel by remember { mutableStateOf("All changes saved") }
     val scope = rememberCoroutineScope()
     val latestAnswers by rememberUpdatedState(answers)
@@ -212,11 +211,6 @@ fun TestCenterScreen(accessToken: String) {
             syncLabel="Offline copy loaded — checking server sync"
         }
         loadTests()
-    }
-
-    if (showHistory) {
-        TestHistoryScreen(accessToken = accessToken, onBack = { showHistory = false })
-        return
     }
 
     suspend fun submitAttempt(current: TestDetail, active: TestAttempt, selectedAnswers: Map<String, Int>) {
@@ -429,7 +423,6 @@ fun TestCenterScreen(accessToken: String) {
             Text("TEST CENTER", color = ExamGold, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
             Text("Practice. Improve. Achieve.", color = ExamText, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
             Text("Published tests from your course will appear here.", color = ExamMuted, fontSize = 12.sp)
-            OutlinedButton(onClick = { showHistory = true }, modifier = Modifier.fillMaxWidth()) { Text("View Test History & Results") }
             if (loading) CircularProgressIndicator(color = ExamBlue)
             if (tests.isEmpty() && !loading) Text("No published tests available right now.", color = ExamMuted, fontSize = 13.sp)
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {

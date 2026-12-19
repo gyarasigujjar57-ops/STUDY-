@@ -92,6 +92,36 @@ async function handle(request, env) {
     return createSession(env, { id, email, display_name: name, role: "owner" });
   }
 
+  if (path === "/v1/admin/students" && method === "GET") {
+    const session = await authenticate(request, env);
+    if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);
+    const query = text(url.searchParams.get("q"), 100).replace(/[\\%_]/g, "\\  if (method === "POST" && path === "/v1/admin/students/invitations") {");
+    const page = Math.max(1, Math.min(100000, Number(url.searchParams.get("page")) || 1));
+    const pageSize = Math.max(1, Math.min(100, Number(url.searchParams.get("pageSize")) || 25));
+    const where = "role='student' AND (?='' OR display_name LIKE ? ESCAPE '\\\\' OR email LIKE ? ESCAPE '\\\\')";
+    const pattern = "%" + query + "%";
+    const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM users WHERE " + where).bind(query, pattern, pattern).first();
+    const rows = await env.DB.prepare("SELECT id,email,display_name,active,created_at FROM users WHERE " + where + " ORDER BY created_at DESC LIMIT ? OFFSET ?")
+      .bind(query, pattern, pattern, pageSize, (page - 1) * pageSize).all();
+    return json({ students: rows.results, page, pageSize, total: count.total || 0 });
+  }
+
+  const studentMatch = path.match(/^\\/v1\\/admin\\/students\\/([a-f0-9-]+)$/i);
+  if (studentMatch && method === "PATCH") {
+    const session = await authenticate(request, env);
+    if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);
+    const data = await body(request), id = studentMatch[1];
+    if (typeof data.active !== "boolean") return json({ error: "ACTIVE_BOOLEAN_REQUIRED" }, 400);
+    const student = await env.DB.prepare("SELECT id,role,active FROM users WHERE id=?").bind(id).first();
+    if (!student || student.role !== "student") return json({ error: "STUDENT_NOT_FOUND" }, 404);
+    const active = data.active ? 1 : 0, now = Math.floor(Date.now() / 1000);
+    await env.DB.prepare("UPDATE users SET active=? WHERE id=? AND role='student'").bind(active, id).run();
+    if (!active) await env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(id).run();
+    await env.DB.prepare("INSERT INTO audit_events(id,actor_id,action,target_type,target_id,created_at) VALUES(?,?,?,?,?,?)")
+      .bind(crypto.randomUUID(), session.user_id, active ? "student.activate" : "student.deactivate", "student", id, now).run();
+    return json({ ok: true, id, active: !!active });
+  }
+
   if (method === "POST" && path === "/v1/admin/students/invitations") {
     const session = await authenticate(request, env);
     if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);

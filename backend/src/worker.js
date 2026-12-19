@@ -23,9 +23,14 @@ function b64url(bytes) {
 }
 function randomToken() { return b64url(crypto.getRandomValues(new Uint8Array(32))); }
 async function digest(value) { return b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(value)))); }
-async function passwordHash(password, salt) {
-  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: enc.encode(salt), iterations: 600000, hash: "SHA-256" }, key, 256);
+async function passwordHash(password, salt, env) {
+  // Cloudflare Workers Web Crypto currently rejects PBKDF2 counts above 100,000.
+  // A server-only HMAC pepper adds defense in depth if the D1 database is exposed.
+  if (!env.PASSWORD_PEPPER || env.PASSWORD_PEPPER.length < 32) throw new Error("PASSWORD_PEPPER_NOT_CONFIGURED");
+  const pepperKey = await crypto.subtle.importKey("raw", enc.encode(env.PASSWORD_PEPPER), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const prehash = await crypto.subtle.sign("HMAC", pepperKey, enc.encode(password));
+  const key = await crypto.subtle.importKey("raw", prehash, "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: enc.encode(salt), iterations: 100000, hash: "SHA-256" }, key, 256);
   return b64url(new Uint8Array(bits));
 }
 function equal(a, b) {
@@ -80,7 +85,7 @@ async function handle(request, env) {
     if (existing) return json({ error: "BOOTSTRAP_CLOSED" }, 409);
     const email = text(data.email, 254).toLowerCase(), name = text(data.displayName, 80), password = rawText(data.password, 256);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || name.length < 2 || password.length < 12) return json({ error: "INVALID_INPUT", message: "Valid email, display name and password of at least 12 characters are required." }, 400);
-    const salt = randomToken(), hash = await passwordHash(password, salt), id = crypto.randomUUID();
+    const salt = randomToken(), hash = await passwordHash(password, salt, env), id = crypto.randomUUID();
     try {
       await env.DB.prepare("INSERT INTO users(id,email,display_name,password_hash,salt,role,active,created_at) VALUES(?,?,?,?,?,'owner',1,?)")
         .bind(id, email, name, hash, salt, Math.floor(Date.now() / 1000)).run();
@@ -93,7 +98,7 @@ async function handle(request, env) {
     const ip = request.headers.get("CF-Connecting-IP") || "unknown", key = await digest(ip + ":" + email);
     if (!await rateLimit(env, key)) return json({ error: "TOO_MANY_ATTEMPTS" }, 429);
     const user = await env.DB.prepare("SELECT id,email,display_name,password_hash,salt,role,active FROM users WHERE email=?").bind(email).first();
-    const candidate = user ? await passwordHash(password, user.salt) : await passwordHash(password || "invalid-password", "constant-dummy-salt");
+    const candidate = user ? await passwordHash(password, user.salt, env) : await passwordHash(password || "invalid-password", "constant-dummy-salt", env);
     if (!user || !user.active || !equal(candidate, user.password_hash)) return json({ error: "INVALID_CREDENTIALS" }, 401);
     await env.DB.prepare("DELETE FROM login_attempts WHERE attempt_key=?").bind(key).run();
     return createSession(env, user);

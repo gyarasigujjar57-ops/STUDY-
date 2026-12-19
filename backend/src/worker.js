@@ -137,14 +137,19 @@ async function handle(request, env) {
   if (path === "/v1/admin/courses") {
     if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);
     if (method === "GET") {
-      const result = await env.DB.prepare("SELECT id,title,description,status,created_at,updated_at FROM courses ORDER BY updated_at DESC").all();
+      const result = await env.DB.prepare("SELECT id,title,description,thumbnail_url,price_rupees,discount_percent,is_free,duration_days,status,created_at,updated_at FROM courses ORDER BY updated_at DESC").all();
       return json({ courses: result.results });
     }
     if (method === "POST") {
       const data = await body(request), title = text(data.title, 120), description = text(data.description, 2000);
       if (title.length < 2) return json({ error: "INVALID_TITLE" }, 400);
+      const thumbnail = text(data.thumbnailUrl, 2048);
+      if (thumbnail && !/^https:\/\//i.test(thumbnail)) return json({ error: "HTTPS_IMAGE_URL_REQUIRED" }, 400);
+      const isFree = data.isFree === false ? 0 : 1, price = Math.max(0, Math.min(10000000, Number(data.priceRupees)||0));
+      const discount = Math.max(0, Math.min(100, Number(data.discountPercent)||0)), duration = Math.max(0, Math.min(3650, Number(data.durationDays)||0));
+      if (!isFree && price < 1) return json({ error: "PAID_COURSE_PRICE_REQUIRED" }, 400);
       const id = crypto.randomUUID(), now = Math.floor(Date.now() / 1000);
-      await env.DB.prepare("INSERT INTO courses(id,title,description,status,created_by,created_at,updated_at) VALUES(?,?,?,'draft',?,?,?)").bind(id, title, description, session.user_id, now, now).run();
+      await env.DB.prepare("INSERT INTO courses(id,title,description,thumbnail_url,price_rupees,discount_percent,is_free,duration_days,status,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,'draft',?,?,?)").bind(id,title,description,thumbnail,price,discount,isFree,duration,session.user_id,now,now).run();
       await env.DB.prepare("INSERT INTO audit_events(id,actor_id,action,target_type,target_id,created_at) VALUES(?,?,'course.create','course',?,?)").bind(crypto.randomUUID(), session.user_id, id, now).run();
       return json({ course: { id, title, description, status: "draft", created_at: now, updated_at: now } }, 201);
     }
@@ -158,9 +163,16 @@ async function handle(request, env) {
     const title = text(data.title, 120), description = text(data.description, 2000), status = text(data.status, 20);
     if (status && !["draft","published","archived"].includes(status)) return json({ error: "INVALID_STATUS" }, 400);
     if ("title" in data && title.length < 2) return json({ error: "INVALID_TITLE" }, 400);
+    const thumbnail = text(data.thumbnailUrl, 2048);
+    if (thumbnail && !/^https:\/\//i.test(thumbnail)) return json({ error: "HTTPS_IMAGE_URL_REQUIRED" }, 400);
+    const isFree = data.isFree === undefined ? null : (data.isFree ? 1 : 0);
+    const price = data.priceRupees === undefined ? null : Math.max(0, Math.min(10000000, Number(data.priceRupees)||0));
+    if (isFree === 0 && price !== null && price < 1) return json({ error: "PAID_COURSE_PRICE_REQUIRED" }, 400);
+    const discount = data.discountPercent === undefined ? null : Math.max(0, Math.min(100, Number(data.discountPercent)||0));
+    const duration = data.durationDays === undefined ? null : Math.max(0, Math.min(3650, Number(data.durationDays)||0));
     const now = Math.floor(Date.now() / 1000);
-    await env.DB.prepare("UPDATE courses SET title=COALESCE(?,title),description=COALESCE(?,description),status=COALESCE(?,status),updated_at=? WHERE id=?")
-      .bind("title" in data ? title : null, "description" in data ? description : null, status || null, now, id).run();
+    await env.DB.prepare("UPDATE courses SET title=COALESCE(?,title),description=COALESCE(?,description),thumbnail_url=COALESCE(?,thumbnail_url),price_rupees=COALESCE(?,price_rupees),discount_percent=COALESCE(?,discount_percent),is_free=COALESCE(?,is_free),duration_days=COALESCE(?,duration_days),status=COALESCE(?,status),updated_at=? WHERE id=?")
+      .bind("title" in data ? title : null,"description" in data ? description : null,"thumbnailUrl" in data ? thumbnail : null,price,discount,isFree,duration,status||null,now,id).run();
     await env.DB.prepare("INSERT INTO audit_events(id,actor_id,action,target_type,target_id,created_at) VALUES(?,?,'course.update','course',?,?)").bind(crypto.randomUUID(), session.user_id, id, now).run();
     return json({ ok: true });
   }
@@ -203,7 +215,9 @@ async function handle(request, env) {
     } else {
       const parentId = text(data.chapterId, 64);
       if (!await env.DB.prepare("SELECT id FROM chapters WHERE id=?").bind(parentId).first()) return json({ error: "CHAPTER_NOT_FOUND" }, 404);
-      await env.DB.prepare("INSERT INTO tests(id,chapter_id,title,description,duration_minutes,total_marks,status,created_at,updated_at) VALUES(?,?,?,?,?,?,'draft',?,?)").bind(id,parentId,title,description,Math.max(0,Math.min(600,Number(data.durationMinutes)||0)),Math.max(0,Math.min(10000,Number(data.totalMarks)||0)),now,now).run();
+      const isFree = data.isFree === false ? 0 : 1, price = Math.max(0,Math.min(10000000,Number(data.priceRupees)||0));
+      if (!isFree && price < 1) return json({error:"PAID_TEST_PRICE_REQUIRED"},400);
+      await env.DB.prepare("INSERT INTO tests(id,chapter_id,title,description,duration_minutes,total_marks,is_free,price_rupees,negative_marking,pass_marks,max_attempts,shuffle_questions,auto_submit,available_from,available_until,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'draft',?,?)").bind(id,parentId,title,description,Math.max(0,Math.min(600,Number(data.durationMinutes)||0)),Math.max(0,Math.min(10000,Number(data.totalMarks)||0)),isFree,price,Math.max(0,Math.min(100,Number(data.negativeMarking)||0)),Math.max(0,Math.min(10000,Number(data.passMarks)||0)),Math.max(1,Math.min(100,Number(data.maxAttempts)||1)),data.shuffleQuestions?1:0,data.autoSubmit===false?0:1,data.availableFrom?Math.floor(new Date(data.availableFrom).getTime()/1000):null,data.availableUntil?Math.floor(new Date(data.availableUntil).getTime()/1000):null,now,now).run();
     }
     await env.DB.prepare("INSERT INTO audit_events(id,actor_id,action,target_type,target_id,created_at) VALUES(?,?,?,?,?,?)").bind(crypto.randomUUID(),session.user_id,"learning."+kind.slice(0,-1)+".create",kind,id,now).run();
     return json({ id, kind, status: "draft" }, 201);
@@ -222,7 +236,7 @@ async function handle(request, env) {
 
   if (method === "GET" && /^\/v1\/learning\/courses\/[a-f0-9-]+$/i.test(path)) {
     const courseId = path.split("/").pop();
-    const course = await env.DB.prepare("SELECT id,title,description FROM courses WHERE id=? AND status='published'").bind(courseId).first();
+    const course = await env.DB.prepare("SELECT id,title,description,thumbnail_url,price_rupees,discount_percent,is_free,duration_days FROM courses WHERE id=? AND status='published'").bind(courseId).first();
     if (!course) return json({ error: "NOT_FOUND" }, 404);
     const subjects = await env.DB.prepare("SELECT id,title,description,sort_order FROM subjects WHERE course_id=? AND status='published' ORDER BY sort_order,title").bind(courseId).all();
     const output = [];
@@ -233,7 +247,7 @@ async function handle(request, env) {
         const [lessons,resources,tests] = await Promise.all([
           env.DB.prepare("SELECT id,title,description,video_url,duration_seconds,sort_order FROM lessons WHERE chapter_id=? AND status='published' ORDER BY sort_order,title").bind(chapter.id).all(),
           env.DB.prepare("SELECT id,title,resource_type,resource_url,sort_order FROM learning_resources WHERE chapter_id=? AND status='published' ORDER BY sort_order,title").bind(chapter.id).all(),
-          env.DB.prepare("SELECT id,title,description,duration_minutes,total_marks FROM tests WHERE chapter_id=? AND status='published' ORDER BY updated_at DESC").bind(chapter.id).all()
+          env.DB.prepare("SELECT id,title,description,duration_minutes,total_marks,is_free,price_rupees,negative_marking,pass_marks,max_attempts,shuffle_questions,auto_submit,available_from,available_until FROM tests WHERE chapter_id=? AND status='published' ORDER BY updated_at DESC").bind(chapter.id).all()
         ]);
         chapterOutput.push({...chapter,lessons:lessons.results,resources:resources.results,tests:tests.results});
       }

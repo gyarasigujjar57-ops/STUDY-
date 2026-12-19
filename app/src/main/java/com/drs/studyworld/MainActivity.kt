@@ -67,12 +67,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -86,6 +88,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.drs.studyworld.core.auth.AuthHttpRepository
 import com.drs.studyworld.core.auth.LoginRequest
+import com.drs.studyworld.core.auth.AuthSessionStore
 import kotlinx.coroutines.launch
 
 private val Night = Color(0xFF07111F)
@@ -446,6 +449,25 @@ private fun LoginScreen() {
     var signedInAs by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val authRepository = remember { AuthHttpRepository() }
+    val context = LocalContext.current
+    val sessionStore = remember { AuthSessionStore(context) }
+
+    LaunchedEffect(Unit) {
+        val saved = sessionStore.load()
+        if (saved != null) {
+            message = "Restoring your secure session..."
+            authRepository.refresh(saved.refreshToken)
+                .onSuccess { refreshed ->
+                    sessionStore.save(refreshed)
+                    signedInAs = refreshed.user.displayName
+                    message = "Session restored."
+                }
+                .onFailure {
+                    sessionStore.clear()
+                    message = "Session expire ho gaya. Dobara login karein."
+                }
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 28.dp), verticalArrangement = Arrangement.Center) {
         Text("STUDENT ACCESS", color = Gold, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
@@ -466,6 +488,7 @@ private fun LoginScreen() {
                         val result = authRepository.signIn(LoginRequest(email, password))
                         busy = false
                         result.onSuccess { session ->
+                            sessionStore.save(session)
                             signedInAs = session.user.displayName
                             message = "Signed in successfully. Role: ${session.user.roles.joinToString()}"
                             password = ""
@@ -477,9 +500,21 @@ private fun LoginScreen() {
                 modifier = Modifier.fillMaxWidth()
             ) { Text(if (busy) "Signing in..." else "Sign in") }
         } else {
-            Button(onClick = { signedInAs = null; message = "Signed out of this screen session." }, modifier = Modifier.fillMaxWidth()) {
-                Text("Back")
-            }
+            Button(
+                enabled = !busy,
+                onClick = {
+                    val saved = sessionStore.load()
+                    busy = true
+                    scope.launch {
+                        if (saved != null) authRepository.signOut(saved.refreshToken)
+                        sessionStore.clear()
+                        signedInAs = null
+                        busy = false
+                        message = "You have been signed out."
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (busy) "Signing out..." else "Sign out") }
         }
         Spacer(Modifier.height(14.dp))
         Text(message, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)

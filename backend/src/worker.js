@@ -215,6 +215,34 @@ async function handle(request, env) {
   const session = await authenticate(request, env);
 
 
+  // Student test history and admin-wide result review.
+  if (method === "GET" && path === "/v1/test-attempts") {
+    if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
+    const rows = await env.DB.prepare(`
+      SELECT a.id,a.test_id,a.status,a.score,a.total_marks,a.correct_count,a.incorrect_count,a.unanswered_count,a.started_at,a.submitted_at,t.title AS test_title
+      FROM test_attempts a JOIN tests t ON t.id=a.test_id
+      WHERE a.student_id=? AND a.status IN ('submitted','expired')
+      ORDER BY COALESCE(a.submitted_at,a.started_at) DESC LIMIT 100
+    `).bind(session.user_id).all();
+    return json({ attempts: rows.results });
+  }
+
+  if (method === "GET" && path === "/v1/admin/test-attempts") {
+    if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);
+    const testId=text(url.searchParams.get("testId"),64), studentId=text(url.searchParams.get("studentId"),64);
+    const page=Math.max(1,Math.min(10000,Number(url.searchParams.get("page"))||1));
+    const pageSize=Math.max(1,Math.min(100,Number(url.searchParams.get("pageSize"))||50));
+    const where="(?='' OR a.test_id=?) AND (?='' OR a.student_id=?)";
+    const total=await env.DB.prepare("SELECT COUNT(*) AS total FROM test_attempts a WHERE "+where).bind(testId,testId,studentId,studentId).first();
+    const rows=await env.DB.prepare(`
+      SELECT a.id,a.test_id,a.student_id,a.status,a.score,a.total_marks,a.correct_count,a.incorrect_count,a.unanswered_count,a.started_at,a.submitted_at,
+      t.title AS test_title,u.display_name AS student_name,u.email AS student_email
+      FROM test_attempts a JOIN tests t ON t.id=a.test_id JOIN users u ON u.id=a.student_id
+      WHERE ${where} ORDER BY COALESCE(a.submitted_at,a.started_at) DESC LIMIT ? OFFSET ?
+    `).bind(testId,testId,studentId,studentId,pageSize,(page-1)*pageSize).all();
+    return json({attempts:rows.results,total:Number(total.total)||0,page,pageSize});
+  }
+
   // Student test catalogue and server-graded exam attempts.
   if (method === "GET" && path === "/v1/tests") {
     if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
@@ -504,6 +532,32 @@ async function handle(request, env) {
     await env.DB.prepare("INSERT INTO test_questions(id,test_id,question_text,options_json,correct_option,explanation,marks,sort_order) VALUES(?,?,?,?,?,?,?,?)").bind(id,testId,questionText,JSON.stringify(options),correct,text(data.explanation,3000),marks,Math.max(0,Math.min(100000,Number(data.sortOrder)||0))).run();
     await env.DB.prepare("UPDATE tests SET updated_at=? WHERE id=?").bind(now,testId).run();
     return json({ id, testId }, 201);
+  }
+
+  const questionItemRoute = path.match(/^\\/v1\\/admin\\/learning\\/tests\\/([a-f0-9-]+)\\/questions\\/([a-f0-9-]+)$/i);
+  if (questionItemRoute && (method === "PATCH" || method === "DELETE")) {
+    if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);
+    const testId=questionItemRoute[1], questionId=questionItemRoute[2];
+    const existing=await env.DB.prepare("SELECT id FROM test_questions WHERE id=? AND test_id=?").bind(questionId,testId).first();
+    if (!existing) return json({error:"QUESTION_NOT_FOUND"},404);
+    const now=Math.floor(Date.now()/1000);
+    if (method==="DELETE") {
+      await env.DB.prepare("DELETE FROM test_questions WHERE id=? AND test_id=?").bind(questionId,testId).run();
+      await env.DB.prepare("UPDATE tests SET updated_at=? WHERE id=?").bind(now,testId).run();
+      await env.DB.prepare("INSERT INTO audit_events(id,actor_id,action,target_type,target_id,created_at) VALUES(?,?,?,?,?,?)")
+        .bind(crypto.randomUUID(),session.user_id,"test.question.delete","test_question",questionId,now).run();
+      return json({ok:true,deleted:true});
+    }
+    const data=await body(request), questionText=text(data.questionText,4000);
+    const options=Array.isArray(data.options)?data.options.map(x=>text(x,500)).filter(Boolean):[];
+    const correct=Number(data.correctOption), marks=Math.max(1,Math.min(1000,Number(data.marks)||1));
+    if(questionText.length<3||options.length<2||options.length>6||!Number.isInteger(correct)||correct<0||correct>=options.length) return json({error:"INVALID_QUESTION"},400);
+    await env.DB.prepare("UPDATE test_questions SET question_text=?,options_json=?,correct_option=?,explanation=?,marks=?,sort_order=? WHERE id=? AND test_id=?")
+      .bind(questionText,JSON.stringify(options),correct,text(data.explanation,3000),marks,Math.max(0,Math.min(100000,Number(data.sortOrder)||0)),questionId,testId).run();
+    await env.DB.prepare("UPDATE tests SET updated_at=? WHERE id=?").bind(now,testId).run();
+    await env.DB.prepare("INSERT INTO audit_events(id,actor_id,action,target_type,target_id,created_at) VALUES(?,?,?,?,?,?)")
+      .bind(crypto.randomUUID(),session.user_id,"test.question.update","test_question",questionId,now).run();
+    return json({ok:true,id:questionId,testId});
   }
 
   const bulkQuestionRoute = path.match(/^\/v1\/admin\/learning\/tests\/([a-f0-9-]+)\/questions\/bulk$/i);

@@ -96,6 +96,7 @@ button,input,textarea,select{font:inherit}.shell{max-width:1500px;margin:auto;pa
   <div style="border-top:1px solid var(--line);margin-top:18px;padding-top:16px">
    <div class="eyebrow">BULK QUESTION IMPORT</div><h3 class="section-title">Paste 1–500 MCQs together</h3>
    <p class="muted">Har question ka block blank line se alag rakhein. Question, A, B, C, D aur Answer dena zaroori hai. Answer A/B/C/D ya 1/2/3/4 ho sakta hai.</p>
+   <div class="editor"><div class="field"><label>Ready-made practice pack</label><select class="input" id="mockPackSelect"><option value="">Choose a practice pack</option></select></div><div class="field" style="align-self:end"><button class="btn secondary" id="loadMockPackBtn" type="button">Load 15 questions</button></div></div><p class="muted">Starter practice packs are editable. They are not official exam papers; check each question before publishing.</p>
    <div class="field wide"><label>Bulk question text</label><textarea class="input" id="bulkQuestions" style="min-height:260px" placeholder="Question: Bharat ki rajdhani kya hai?&#10;A: Jaipur&#10;B: New Delhi&#10;C: Mumbai&#10;D: Bhopal&#10;Answer: B&#10;Explanation: New Delhi Bharat ki rajdhani hai.&#10;&#10;Question: ...&#10;A: ...&#10;B: ...&#10;C: ...&#10;D: ...&#10;Answer: A"></textarea></div>
    <div class="row"><button class="btn" id="previewBulkBtn">Check questions</button><button class="btn" id="importBulkBtn" disabled>Import all questions</button></div>
    <div class="status" id="bulkStatus"></div>
@@ -219,6 +220,7 @@ button,input,textarea,select{font:inherit}.shell{max-width:1500px;margin:auto;pa
 </main></div>
 </section>
 </div>
+<script src="mock-test-packs.js"></script>
 <script>
 let apiBase="https://drs-study-world-api.gyarasigujjar57.workers.dev",accessToken="",refreshToken="",currentUser=null,editingId=null,courses=[];
 const $=id=>document.getElementById(id);
@@ -556,6 +558,18 @@ $("publishAnnouncementBtn").addEventListener("click",()=>saveAnnouncement("publi
 $("saveAnnouncementDraftBtn").addEventListener("click",()=>saveAnnouncement("draft"));
 $("refreshAnnouncementsBtn").addEventListener("click",loadAnnouncements);
 let parsedBulkQuestions=[];
+const mockPackSelect=$("mockPackSelect");
+(window.DRS_MOCK_TEST_PACKS||[]).forEach(pack=>{const option=document.createElement("option");option.value=pack.id;option.textContent=pack.title;mockPackSelect.append(option)});
+$("loadMockPackBtn").addEventListener("click",()=>{
+ const pack=(window.DRS_MOCK_TEST_PACKS||[]).find(x=>x.id===mockPackSelect.value);
+ if(!pack){setStatus("bulkStatus","Pehle practice pack select karein.","error");return}
+ $("bulkQuestions").value=pack.text;
+ $("contentTitle").value=pack.title;
+ $("contentKind").value="tests";syncContentFields();
+ $("contentDuration").value="15";$("contentMarks").value="15";$("passMarks").value="9";
+ $("negativeMarking").value="0";$("maxAttempts").value="3";$("shuffleQuestions").value="0";
+ setStatus("bulkStatus",pack.title+" loaded. Pehle test Draft save karein; phir Test ID se questions check/import karein.","ok");
+});
 function parseBulkQuestions(){
  const raw=$("bulkQuestions").value.trim();
  if(!raw)throw new Error("Pehle questions paste karein.");

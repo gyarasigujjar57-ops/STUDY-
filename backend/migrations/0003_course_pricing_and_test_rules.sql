@@ -1,0 +1,17 @@
+-- 0003_course_pricing_and_test_rules.sql
+-- Additive migration: preserves existing course and test rows.
+ALTER TABLE courses ADD COLUMN thumbnail_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE courses ADD COLUMN price_rupees INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE courses ADD COLUMN discount_percent INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE courses ADD COLUMN is_free INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE courses ADD COLUMN duration_days INTEGER NOT NULL DEFAULT 0;
+
+ALTER TABLE tests ADD COLUMN price_rupees INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE tests ADD COLUMN is_free INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE tests ADD COLUMN negative_marking REAL NOT NULL DEFAULT 0;
+ALTER TABLE tests ADD COLUMN pass_marks INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE tests ADD COLUMN max_attempts INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE tests ADD COLUMN shuffle_questions INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE tests ADD COLUMN auto_submit INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE tests ADD COLUMN available_from INTEGER;
+ALTER TABLE tests ADD COLUMN available_until INTEGER;

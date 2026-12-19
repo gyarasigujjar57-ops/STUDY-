@@ -328,8 +328,8 @@ fun TestCenterScreen(accessToken: String) {
                             val answered=answers.containsKey(qid)
                             val flagged=markedForReview.contains(qid)
                             val bg=when { flagged -> Color(0xFF72552A); answered -> Color(0xFF15523F); else -> ExamPanel }
-                            Button(onClick={questionIndex=idx},modifier=Modifier.weight(1f),contentPadding=PaddingValues(0.dp)) {
-                                Text("${idx+1}",fontSize=11.sp)
+                            Box(Modifier.weight(1f).height(34.dp).background(bg,RoundedCornerShape(8.dp)).clickable { questionIndex=idx },contentAlignment=Alignment.Center) {
+                                Text("${idx+1}",color=ExamText,fontSize=11.sp,fontWeight=FontWeight.Bold)
                             }
                         }
                         repeat(5-group.size) { Spacer(Modifier.weight(1f)) }

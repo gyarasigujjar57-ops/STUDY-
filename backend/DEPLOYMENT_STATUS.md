@@ -10,9 +10,9 @@ Last checked: 2026-12-19
 - Worker D1 binding: `DB` -> `drs-study-world`.
 - Worker origin: `https://drs-study-world-admin.pages.dev`.
 - Worker secrets are present by binding name: `BOOTSTRAP_SECRET`, `PASSWORD_PEPPER`. Secret values are not read or displayed.
-- Worker deployment ID: `46c24b74803241be962f01424a172d52`.
-- Worker source commit: `00b55997f53cf315e6b818942ad21fa1424068dc`.
-- Observability and persistent invocation logs are enabled.
+- Worker deployment ID: `b44c53b9f4884abaaa32e0b2eccf14f3` (latest verified upload after password pepper separator normalization).
+- Worker source commit: `45681fd5ba5ede1186ee2e6ed8e764293e63229b`.
+- Observability and persistent invocation logs are enabled (re-applied after script upload).
 - Cloudflare Pages project: `drs-study-world-admin`; URL: https://drs-study-world-admin.pages.dev
 - Admin panel source includes first-owner bootstrap, login and course draft/publish/archive controls.
 - Android published-course screen is preconfigured with the Worker URL.
@@ -29,7 +29,7 @@ Last checked: 2026-12-19
 - Direct public HTTP health, CORS, bootstrap, login, refresh, logout and course CRUD tests have not succeeded in this session. The web retrieval tool could not access the Worker URL; this is not proof the Worker is down.
 - D1 currently reports zero Owner/Admin accounts.
 - The Admin Panel browser workflow has not been end-to-end tested.
-- Android Gradle build, APK generation, installation and device tests have not been run.
+- A GitHub Actions debug-APK workflow has been added at `.github/workflows/android-apk.yml` (Gradle 8.9, JDK 17). No workflow run result has been returned yet; APK generation, installation and device tests remain unverified.
 - Android student login is still placeholder UI; the repository has only an auth interface/DTOs, not a wired implementation.
 - Real student registration, content/batch/subject/video/notes/test APIs, student progress, timetable sync, notifications and role-management remain to be implemented.
 - No release APK is available yet.

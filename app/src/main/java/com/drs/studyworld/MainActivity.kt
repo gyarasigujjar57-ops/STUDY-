@@ -88,6 +88,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.drs.studyworld.core.auth.AuthHttpRepository
 import com.drs.studyworld.core.auth.LoginRequest
+import com.drs.studyworld.core.auth.AuthUser
 import com.drs.studyworld.core.auth.AuthSessionStore
 import kotlinx.coroutines.launch
 
@@ -198,7 +199,7 @@ private fun StudyWorldApp() {
                             title = "Your Saved Space",
                             subtitle = "Bookmarks and saved lessons will appear here when content is connected."
                         )
-                        else -> LoginScreen()
+                        else -> ProfileScreen()
                     }
                 }
             }
@@ -520,6 +521,113 @@ private fun LoginScreen() {
         Text(message, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
         Spacer(Modifier.height(18.dp))
         Text("New student registration and password recovery are not enabled yet.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+    }
+}
+
+@Composable
+private fun ProfileScreen() {
+    val context = LocalContext.current
+    val sessionStore = remember { AuthSessionStore(context) }
+    val authRepository = remember { AuthHttpRepository() }
+    var user by remember { mutableStateOf<AuthUser?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("Account details load ho rahe hain...") }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        val saved = sessionStore.load()
+        if (saved == null) {
+            loading = false
+            message = "Sign in karke apna account dekhein."
+        } else {
+            authRepository.currentUser(saved.accessToken).onSuccess {
+                user = it
+                message = "Account secure session se load hua."
+            }.onFailure {
+                authRepository.refresh(saved.refreshToken).onSuccess { refreshed ->
+                    sessionStore.save(refreshed)
+                    authRepository.currentUser(refreshed.accessToken).onSuccess { refreshedUser ->
+                        user = refreshedUser
+                        message = "Session refresh karke profile load hua."
+                    }.onFailure { error ->
+                        sessionStore.clear()
+                        message = error.message ?: "Profile load nahi hua."
+                    }
+                }.onFailure { error ->
+                    sessionStore.clear()
+                    message = error.message ?: "Dobara sign in karein."
+                }
+            }
+            loading = false
+        }
+    }
+
+    if (user == null) {
+        if (loading) {
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator(color = ElectricBlue)
+                Spacer(Modifier.height(12.dp))
+                Text(message, color = Muted, fontSize = 13.sp)
+            }
+        } else {
+            LoginScreen()
+        }
+    } else {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text("MY ACCOUNT", color = Gold, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+            Text("Profile & Security", color = White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = Panel)
+            ) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(
+                        modifier = Modifier.size(58.dp).clip(CircleShape).background(Brush.linearGradient(listOf(ElectricBlue, Color(0xFF6556C9)))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(user!!.displayName.take(1).uppercase(), color = White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(user!!.displayName, color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Text(user!!.email, color = Muted, fontSize = 13.sp)
+                    Divider(color = Color.White.copy(alpha = 0.1f))
+                    Text("Account ID", color = Muted, fontSize = 11.sp)
+                    Text(user!!.id, color = White, fontSize = 12.sp)
+                    Text("Role", color = Muted, fontSize = 11.sp)
+                    Text(user!!.roles.joinToString().ifBlank { "Not assigned" }, color = ElectricBlue, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = PanelLight)
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("SECURITY STATUS", color = Gold, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                    Text("Session token Android Keystore-backed encrypted storage mein rakha jata hai.", color = White, fontSize = 13.sp, lineHeight = 19.sp)
+                }
+            }
+            Text(message, color = Muted, fontSize = 12.sp)
+            Button(
+                enabled = !busy,
+                onClick = {
+                    busy = true
+                    scope.launch {
+                        val saved = sessionStore.load()
+                        if (saved != null) authRepository.signOut(saved.refreshToken)
+                        sessionStore.clear()
+                        user = null
+                        busy = false
+                        message = "Sign out ho gaya."
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (busy) "Signing out..." else "Sign out") }
+        }
     }
 }
 

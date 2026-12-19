@@ -123,9 +123,19 @@ button,input,textarea,select{font:inherit}.shell{max-width:1500px;margin:auto;pa
 <div class="card" style="margin-top:18px">
 <div class="row" style="justify-content:space-between"><div><div class="eyebrow">STUDENT DIRECTORY</div><h3 class="section-title" style="margin-top:8px">Registered students</h3><p class="muted">Search accounts, view registration date and activate/deactivate access.</p></div><button class="btn secondary" id="refreshStudentsBtn">Refresh list</button></div>
 <div class="row" style="margin:14px 0"><input class="input" id="studentSearch" placeholder="Search name or email" style="max-width:420px"><button class="btn secondary" id="searchStudentsBtn">Search</button></div>
-<div class="tablewrap"><table class="table" style="min-width:680px"><thead><tr><th>STUDENT</th><th>EMAIL</th><th>JOINED</th><th>STATUS</th><th>ACCESS</th></tr></thead><tbody id="studentRows"><tr><td colspan="5" class="empty">Sign in to load students.</td></tr></tbody></table></div>
+<div class="tablewrap"><table class="table" style="min-width:680px"><thead><tr><th>STUDENT</th><th>ID</th><th>EMAIL</th><th>JOINED</th><th>STATUS</th><th>ACCESS</th></tr></thead><tbody id="studentRows"><tr><td colspan="5" class="empty">Sign in to load students.</td></tr></tbody></table></div>
 <div class="row" style="justify-content:space-between;margin-top:12px"><span class="muted" id="studentCount">0 students</span><div class="row"><button class="btn secondary" id="studentsPrevBtn">Previous</button><span class="muted" id="studentPageLabel">Page 1</span><button class="btn secondary" id="studentsNextBtn">Next</button></div></div>
 <div class="status" id="studentsStatus"></div>
+</div>
+<div class="card" style="margin-top:18px">
+<div class="eyebrow">COURSE ACCESS CONTROL</div><h3 class="section-title">Assign a course to a student</h3>
+<p class="muted">Paid course access sirf active registered student ko assign hoga. Student ID directory se copy karein; course published hona zaroori hai.</p>
+<div class="editor">
+<div class="field"><label for="enrollCourseId">Course</label><select class="input" id="enrollCourseId"><option value="">Load courses after sign in</option></select></div>
+<div class="field"><label for="enrollStudentId">Student ID</label><input class="input" id="enrollStudentId" placeholder="Paste student ID"></div>
+</div>
+<button class="btn" id="assignCourseBtn">＋ Grant course access</button>
+<div class="status" id="enrollmentStatus"></div>
 </div></section><section class="page" id="page-payments"><div class="page-head"><div><h2>Payments</h2><p>Orders and purchase verification.</p></div></div><div class="card"><p class="muted">Pricing fields exist, but checkout, payment verification and automatic course unlock are not yet implemented.</p></div></section><section class="page" id="page-reports"><div class="page-head"><div><h2>Reports</h2><p>Academic and platform analytics.</p></div></div><div class="card"><p class="muted">Student, test and revenue reports require backend APIs that are not yet implemented.</p></div></section><section class="page" id="page-notifications"><div class="page-head"><div><h2>Notifications</h2><p>Announcements to students.</p></div></div><div class="card"><p class="muted">Announcement and push-notification services are not yet implemented.</p></div></section><section class="page" id="page-settings"><div class="page-head"><div><h2>Settings & Roles</h2><p>Security and admin permissions.</p></div></div><div class="card"><p class="muted">Login checks Owner/Admin role. Granular teacher/editor role management is not yet implemented.</p></div></section><div class="status" id="appStatus"></div>
 </main></div>
 </section>
@@ -162,11 +172,12 @@ async function loadStudents(page=studentPage){
   (data.students||[]).forEach(student=>{
    const tr=document.createElement("tr");
    const name=document.createElement("td");name.textContent=student.display_name;
+   const idCell=document.createElement("td");const idButton=document.createElement("button");idButton.className="btn secondary";idButton.textContent="Copy ID";idButton.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(student.id);setStatus("studentsStatus","Student ID copied.","ok")}catch{setStatus("studentsStatus",student.id,"")}});idCell.append(idButton);
    const email=document.createElement("td");email.textContent=student.email;
    const joined=document.createElement("td");joined.textContent=new Date(student.created_at*1000).toLocaleDateString();
    const status=document.createElement("td");const tag=document.createElement("span");tag.className="tag "+(student.active?"":"archived");tag.textContent=student.active?"Active":"Disabled";status.append(tag);
    const action=document.createElement("td");const btn=document.createElement("button");btn.className="btn "+(student.active?"danger":"secondary");btn.textContent=student.active?"Deactivate":"Activate";btn.addEventListener("click",()=>setStudentActive(student.id,!student.active,student.display_name));action.append(btn);
-   tr.append(name,email,joined,status,action);tbody.append(tr);
+   tr.append(name,idCell,email,joined,status,action);tbody.append(tr);
   });
   $("studentCount").textContent=studentTotal+" registered student"+(studentTotal===1?"":"s");
   $("studentPageLabel").textContent="Page "+studentPage;
@@ -181,6 +192,15 @@ async function setStudentActive(id,active,name){
  try{await api("/v1/admin/students/"+id,{method:"PATCH",body:JSON.stringify({active})});await loadStudents(studentPage);setStatus("studentsStatus","Student account "+(active?"activated.":"deactivated; active sessions revoked."),"ok")}
  catch(error){setStatus("studentsStatus",error.message,"error")}
 }
+async function assignCourseAccess(){
+ const courseId=$("enrollCourseId").value,studentId=$("enrollStudentId").value.trim();
+ if(!courseId||!studentId){setStatus("enrollmentStatus","Course aur Student ID dono required hain.","error");return}
+ $("assignCourseBtn").disabled=true;setStatus("enrollmentStatus","Course access assign ho raha hai...");
+ try{await api("/v1/admin/courses/"+courseId+"/enrollments",{method:"POST",body:JSON.stringify({studentId})});setStatus("enrollmentStatus","Course access granted successfully.","ok");$("enrollStudentId").value=""}
+ catch(error){setStatus("enrollmentStatus",error.message,"error")}
+ finally{$("assignCourseBtn").disabled=false}
+}
+$("assignCourseBtn").addEventListener("click",assignCourseAccess);
 $("refreshStudentsBtn").addEventListener("click",()=>loadStudents(1));
 $("searchStudentsBtn").addEventListener("click",()=>{studentQuery=$("studentSearch").value.trim();loadStudents(1)});
 $("studentSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){$("searchStudentsBtn").click()}});
@@ -225,7 +245,7 @@ async function login(){
 async function loadCourses(){
  $("refreshBtn").disabled=true;setStatus("appStatus","Loading course catalogue...");
  try{
-  const data=await api("/v1/admin/courses");courses=data.courses||[];renderCourses();
+  const data=await api("/v1/admin/courses");courses=data.courses||[];renderCourses();const selector=$("enrollCourseId");if(selector){selector.replaceChildren();const first=document.createElement("option");first.value="";first.textContent="Select course";selector.append(first);courses.forEach(c=>{const option=document.createElement("option");option.value=c.id;option.textContent=c.title+" ("+c.status+")";selector.append(option)})}
   $("totalCount").textContent=courses.length;
   $("publishedCount").textContent=courses.filter(x=>x.status==="published").length;
   $("otherCount").textContent=courses.filter(x=>x.status!=="published").length;

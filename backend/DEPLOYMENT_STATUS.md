@@ -2,32 +2,47 @@
 
 Last checked: 2026-12-19
 
-## Provisioned
-- Cloudflare D1 database: `drs-study-world` (separate from BHARAT AI).
+## Provisioned and confirmed
+- Cloudflare D1 database: `drs-study-world`, separate from BHARAT AI.
 - Applied migrations: `0001_initial.sql`, `0002_single_owner.sql`.
-- Confirmed tables: `users`, `sessions`, `login_attempts`, `courses`, `audit_events`.
-- Cloudflare Worker: `drs-study-world-api`.
+- Tables: `users`, `sessions`, `login_attempts`, `courses`, `audit_events`.
+- Worker: `drs-study-world-api`; URL: https://drs-study-world-api.gyarasigujjar57.workers.dev
 - Worker D1 binding: `DB` -> `drs-study-world`.
-- Worker CORS allow-origin: `https://drs-study-world-admin.pages.dev`.
-- Worker URL: `https://drs-study-world-api.gyarasigujjar57.workers.dev`.
-- Cloudflare Pages project: `drs-study-world-admin`.
-- Admin URL: `https://drs-study-world-admin.pages.dev`.
-- Admin panel has first-owner bootstrap, login, course list/create/edit/publish/archive.
-- Android Courses screen is preconfigured with the Worker URL.
+- Worker origin: `https://drs-study-world-admin.pages.dev`.
+- Worker secrets are present by binding name: `BOOTSTRAP_SECRET`, `PASSWORD_PEPPER`. Secret values are not read or displayed.
+- Worker deployment ID: `46c24b74803241be962f01424a172d52`.
+- Worker source commit: `00b55997f53cf315e6b818942ad21fa1424068dc`.
+- Observability and persistent invocation logs are enabled.
+- Cloudflare Pages project: `drs-study-world-admin`; URL: https://drs-study-world-admin.pages.dev
+- Admin panel source includes first-owner bootstrap, login and course draft/publish/archive controls.
+- Android published-course screen is preconfigured with the Worker URL.
 
-## Required before first login
-1. In Cloudflare Dashboard, open Workers & Pages -> `drs-study-world-api` -> Settings -> Variables and Secrets.
-2. Add a Secret named exactly `BOOTSTRAP_SECRET`. Create a long random value yourself; do not use your account password and do not put this value in GitHub or the Android app.
-3. Open the Admin URL and select First-time Owner Setup. Enter that one-time code, your display name, email and a password you choose. Do not share the password in chat.
-4. After the Owner account is created, the bootstrap route closes because an admin/owner already exists. Remove the `BOOTSTRAP_SECRET` Worker secret from Cloudflare after setup.
+## Security implementation
+- PBKDF2-HMAC-SHA-256 uses 100,000 iterations because the deployed Workers Web Crypto runtime reported that higher counts are unsupported.
+- A required server-side `PASSWORD_PEPPER` is combined with the password before hashing. Do not rotate or replace it after users are created unless a password-hash migration is performed.
+- Access and refresh tokens are random opaque values; only token digests are stored.
+- Refresh rotation uses a conditional update to reject replayed refresh tokens.
+- Login throttling is stored in D1 by IP+email key. This is baseline protection, not a substitute for Cloudflare edge rate limiting/WAF.
+- Owner bootstrap still requires a successful real HTTP test. Do not claim the Owner account exists until D1 confirms it.
 
-## Verification limits
-- Cloudflare API confirms the Worker deployment, its D1 binding, Pages deployment success and D1 schema.
-- Direct HTTP tests against the public Worker/Pages URL were not completed in this session.
-- Android Gradle build, APK generation and device tests have not been run.
-- Do not treat this as production-ready until runtime, CORS, bootstrap, login, course publishing and Android sync tests pass.
+## Not yet verified / incomplete
+- Direct public HTTP health, CORS, bootstrap, login, refresh, logout and course CRUD tests have not succeeded in this session. The web retrieval tool could not access the Worker URL; this is not proof the Worker is down.
+- D1 currently reports zero Owner/Admin accounts.
+- The Admin Panel browser workflow has not been end-to-end tested.
+- Android Gradle build, APK generation, installation and device tests have not been run.
+- Android student login is still placeholder UI; the repository has only an auth interface/DTOs, not a wired implementation.
+- Real student registration, content/batch/subject/video/notes/test APIs, student progress, timetable sync, notifications and role-management remain to be implemented.
+- No release APK is available yet.
+
+## Next release gates
+1. Verify public Worker health and CORS with real HTTP requests.
+2. Validate bootstrap secret without exposing its value; create the first Owner; then remove the bootstrap secret.
+3. Test login, refresh replay rejection, logout and Admin course CRUD.
+4. Expand the content schema and APIs for batches, subjects, syllabus, recorded video links, notes and tests.
+5. Connect Android login and course/content screens to the API.
+6. Run Gradle build and device tests; only then generate and label an APK.
 
 ## Cost and scope
-- No paid AI API was added.
-- Cloudflare free-tier limits and terms can change; this is not an unlimited/free-forever guarantee.
+- No paid AI API has been added.
+- Free-tier quotas and provider terms can change; unlimited/free-forever hosting is not guaranteed.
 - Existing BHARAT AI resources were not reused.

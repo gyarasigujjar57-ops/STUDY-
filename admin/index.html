@@ -79,7 +79,7 @@ button,input,textarea,select{font:inherit}.shell{max-width:1500px;margin:auto;pa
   <div class="field"><label>Sort order</label><input class="input" id="contentOrder" type="number" min="0" value="0"></div>
   <div class="field" id="durationWrap"><label id="durationLabel">Mock Test timer (minutes)</label><input class="input" id="contentDuration" type="number" min="0" value="0"></div>
   <div class="field" id="marksWrap"><label>Total marks</label><input class="input" id="contentMarks" type="number" min="0" value="0"></div>
-<div class="field" id="testAccessWrap"><label>Mock Test access</label><select class="input" id="testAccess"><option value="free">Free</option><option value="paid">Paid</option></select></div>
+<div class="field" id="testAccessWrap"><label>Mock Test access</label><select class="input" id="testAccess" disabled><option value="free">Free — all student accounts</option></select></div>
 <div class="field" id="testPriceWrap"><label>Test price (₹)</label><input class="input" id="testPrice" type="number" min="0" value="0"></div>
 <div class="field" id="negativeWrap"><label>Negative marking per wrong answer (0 = off)</label><input class="input" id="negativeMarking" type="number" min="0" max="100" step="0.25" value="0"></div>
 <div class="field" id="passWrap"><label>Passing marks</label><input class="input" id="passMarks" type="number" min="0" value="0"></div>
@@ -463,7 +463,7 @@ async function saveContent(){
  if(["lessons","resources","tests"].includes(kind))payload.chapterId=parent;
  if(kind==="lessons"){payload.videoUrl=$("contentUrl").value.trim();payload.durationSeconds=Number($("contentDuration").value)||0;if(!payload.videoUrl){setStatus("contentStatus","External HTTPS video URL required hai. File upload is mode me available nahi hai.","error");return;}}
  if(kind==="resources"){payload.resourceType=$("resourceType").value;payload.resourceUrl=$("contentUrl").value.trim();if(!payload.resourceUrl){setStatus("contentStatus","External HTTPS PDF / notes URL required hai. File upload is mode me available nahi hai.","error");return;}}
- if(kind==="tests"){payload.durationMinutes=Number($("contentDuration").value)||0;payload.totalMarks=Number($("contentMarks").value)||0;payload.isFree=$("testAccess").value==="free";payload.priceRupees=Number($("testPrice").value)||0;payload.negativeMarking=Number($("negativeMarking").value)||0;payload.passMarks=Number($("passMarks").value)||0;payload.maxAttempts=Number($("maxAttempts").value)||1;payload.shuffleQuestions=$("shuffleQuestions").value==="1";payload.autoSubmit=$("autoSubmit").value==="1";payload.availableFrom=$("availableFrom").value||null;payload.availableUntil=$("availableUntil").value||null;if(!payload.isFree&&payload.priceRupees<1){setStatus("contentStatus","Paid test ke liye price ₹1 ya usse zyada rakhein.","error");return;}}
+ if(kind==="tests"){payload.durationMinutes=Number($("contentDuration").value)||0;payload.totalMarks=Number($("contentMarks").value)||0;payload.isFree=true;payload.priceRupees=0;payload.negativeMarking=Number($("negativeMarking").value)||0;payload.passMarks=Number($("passMarks").value)||0;payload.maxAttempts=Number($("maxAttempts").value)||1;payload.shuffleQuestions=$("shuffleQuestions").value==="1";payload.autoSubmit=$("autoSubmit").value==="1";payload.availableFrom=$("availableFrom").value||null;payload.availableUntil=$("availableUntil").value||null;}
  $("saveContentBtn").disabled=true;setStatus("contentStatus","Saving draft...");
  try{const result=await api("/v1/admin/learning/"+kind,{method:"POST",body:JSON.stringify(payload)});$("publishKind").value=kind;$("publishId").value=result.id;if(kind==="tests")$("questionTestId").value=result.id;setStatus("contentStatus","Draft saved. Item ID: "+result.id+" — publish karne ke liye neeche status update karein.","ok")}
  catch(e){setStatus("contentStatus",e.message,"error")}finally{$("saveContentBtn").disabled=false}
@@ -634,7 +634,7 @@ async function createMockTestFromPack(){
  if(!title.trim()){setStatus("bulkStatus","Mock Test ka naam likhein.","error");return}
  const duration=Math.max(1,Math.min(600,Number($("contentDuration").value)||15));
  const passMarks=Math.max(0,Math.min(questions.length,Number($("passMarks").value)||Math.ceil(questions.length*0.6)));
- const payload={chapterId,title,description:"Practice mock test. Starter questions must be reviewed by the administrator before use.",durationMinutes:duration,totalMarks:questions.length,isFree:true,priceRupees:0,negativeMarking:Number($("negativeMarking").value)||0,passMarks,maxAttempts:Math.max(1,Math.min(100,Number($("maxAttempts").value)||3)),shuffleQuestions:$("shuffleQuestions").value==="1",autoSubmit:true};
+ const payload={chapterId,title,description:$("contentDescription").value.trim()||"Free practice mock test for all student accounts.",durationMinutes:duration,totalMarks:questions.reduce((sum,q)=>sum+q.marks,0),isFree:true,priceRupees:0,negativeMarking:Number($("negativeMarking").value)||0,passMarks,maxAttempts:Math.max(1,Math.min(100,Number($("maxAttempts").value)||3)),shuffleQuestions:$("shuffleQuestions").value==="1",autoSubmit:true};
  const btn=$("createMockTestBtn");btn.disabled=true;setStatus("bulkStatus","Creating test draft...");
  let testId="";
  try{
@@ -657,21 +657,38 @@ async function createMockTestFromPack(){
 }
 $("createMockTestBtn").addEventListener("click",createMockTestFromPack);
 function parseBulkQuestions(){
- const raw=$("bulkQuestions").value.trim();
+ const raw=$("bulkQuestions").value.replace(/\r/g,"").trim();
  if(!raw)throw new Error("Pehle questions paste karein.");
- const blocks=raw.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean),questions=[];
+ const blocks=raw.split(/\n\s*\n|(?=^\s*(?:Q(?:uestion)?\s*\d+\s*[.):\-]))/gmi).map(x=>x.trim()).filter(Boolean);
+ const questions=[];
  for(let i=0;i<blocks.length;i++){
-  const fields={};
-  for(const line of blocks[i].split(/\r?\n/)){
-   const m=line.match(/^\s*(question|q|a|b|c|d|answer|ans|explanation|exp)\s*[:.)-]\s*(.*?)\s*$/i);
-   if(m)fields[m[1].toLowerCase()]=m[2].trim();
+  const fields={};let active="";
+  for(const rawLine of blocks[i].split("\n")){
+   const line=rawLine.trim();if(!line)continue;
+   let m=line.match(/^Q(?:uestion)?\s*\d+\s*[.):\-]\s*(.*)$/i);
+   if(m){fields.question=m[1].trim();active="question";continue;}
+   m=line.match(/^(question|q)\s*[:.)\-]\s*(.*)$/i);
+   if(m){fields.question=m[2].trim();active="question";continue;}
+   m=line.match(/^(?:option\s*)?([A-D])\s*[:.)\-]\s*(.*)$/i);
+   if(m){fields[m[1].toLowerCase()]=m[2].trim();active=m[1].toLowerCase();continue;}
+   m=line.match(/^(correct\s+answer|answer|ans)\s*[:.)\-]\s*(.*)$/i);
+   if(m){fields.answer=m[2].trim();active="answer";continue;}
+   m=line.match(/^(explanation|exp)\s*[:.)\-]\s*(.*)$/i);
+   if(m){fields.explanation=m[2].trim();active="explanation";continue;}
+   m=line.match(/^marks?\s*[:.)\-]\s*(.*)$/i);
+   if(m){fields.marks=m[1].trim();active="marks";continue;}
+   if(active)fields[active]=(fields[active]?fields[active]+" ":"")+line;
+   else throw new Error("Block "+(i+1)+" mein samajh na aane wali line: "+line);
   }
-  const q=fields.question||fields.q,options=[fields.a,fields.b,fields.c,fields.d],answer=(fields.answer||fields.ans||"").trim().toUpperCase();
-  if(!q||options.some(x=>!x)||!answer)throw new Error("Block "+(i+1)+" incomplete: Question, A-D aur Answer chahiye.");
-  let correctOption=/^[A-D]$/.test(answer)?answer.charCodeAt(0)-65:/^[1-4]$/.test(answer)?Number(answer)-1:options.findIndex(x=>x.toLowerCase()===answer.toLowerCase());
-  if(correctOption<0||correctOption>3)throw new Error("Block "+(i+1)+" ka answer A/B/C/D ya 1/2/3/4 hona chahiye.");
-  questions.push({questionText:q,options,correctOption,explanation:fields.explanation||fields.exp||"",marks:1});
+  const q=fields.question,options=[fields.a,fields.b,fields.c,fields.d],answer=(fields.answer||"").trim().toUpperCase();
+  if(!q||options.some(x=>!x)||!answer)throw new Error("Block "+(i+1)+" incomplete: Question, A, B, C, D aur Answer chahiye.");
+  const correctOption=/^[A-D]$/.test(answer)?answer.charCodeAt(0)-65:/^[1-4]$/.test(answer)?Number(answer)-1:options.findIndex(x=>x.toLowerCase()===answer.toLowerCase());
+  if(correctOption<0||correctOption>3)throw new Error("Block "+(i+1)+" ka Answer A/B/C/D ya 1/2/3/4 hona chahiye.");
+  const marks=fields.marks?Number(fields.marks):1;
+  if(!Number.isFinite(marks)||marks<1||marks>1000)throw new Error("Block "+(i+1)+" ke marks 1 se 1000 ke beech hone chahiye.");
+  questions.push({questionText:q,options,correctOption,explanation:fields.explanation||"",marks});
  }
+ if(!questions.length)throw new Error("Koi valid question nahi mila.");
  if(questions.length>500)throw new Error("Ek baar mein maximum 500 questions import kar sakte hain.");
  parsedBulkQuestions=questions;return questions;
 }

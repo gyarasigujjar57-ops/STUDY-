@@ -156,7 +156,7 @@ fun PremiumStudentShell(session: AuthSession, onSignOut: () -> Unit) {
                             userName = session.user.displayName,
                             searchText = searchText,
                             onSearchChange = { searchText = it },
-                            onFeatureClick = { feature -> area = feature.area; openedFeature = null },
+                            onFeatureClick = { feature -> if (feature.title == "Announcements") { openedFeature = feature } else { area = feature.area; openedFeature = null } },
                             onAreaClick = { area = it }
                         )
                         MainArea.LEARN -> RemoteCoursesScreen(accessToken = session.accessToken)

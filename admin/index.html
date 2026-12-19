@@ -147,7 +147,7 @@ async function api(path,options={},allowRefresh=true){
 }
 async function createStudentInvitation(){
  const name=$("inviteStudentName").value.trim(),email=$("inviteStudentEmail").value.trim();
- if(name.length<2||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){setStatus("studentInviteStatus","Valid student name aur email required hai.","error");return}
+ if(name.length<2||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){setStatus("studentInviteStatus","Valid student name aur email required hai.","error");return}
  $("createStudentInviteBtn").disabled=true;setStatus("studentInviteStatus","Secure invitation create ho raha hai...");
  $("studentInviteResult").classList.add("hidden");
  try{

@@ -243,6 +243,53 @@ async function handle(request, env) {
     return json({attempts:rows.results,total:Number(total.total)||0,page,pageSize});
   }
 
+  // Admin question bank across course -> subject -> chapter -> test hierarchy.
+  if (method === "GET" && path === "/v1/admin/question-bank") {
+    if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);
+    const courseId=text(url.searchParams.get("courseId"),64),subjectId=text(url.searchParams.get("subjectId"),64);
+    const chapterId=text(url.searchParams.get("chapterId"),64),testId=text(url.searchParams.get("testId"),64);
+    const q=text(url.searchParams.get("q"),160).replace(/[%_]/g,"");
+    const page=Math.max(1,Math.min(10000,Number(url.searchParams.get("page"))||1));
+    const pageSize=Math.max(1,Math.min(100,Number(url.searchParams.get("pageSize"))||50));
+    const where="(?='' OR c.id=?) AND (?='' OR s.id=?) AND (?='' OR ch.id=?) AND (?='' OR t.id=?) AND (?='' OR q.question_text LIKE ?)";
+    const pattern="%"+q+"%";
+    const from=" FROM test_questions q JOIN tests t ON t.id=q.test_id JOIN chapters ch ON ch.id=t.chapter_id JOIN subjects s ON s.id=ch.subject_id JOIN courses c ON c.id=s.course_id WHERE "+where;
+    const total=await env.DB.prepare("SELECT COUNT(*) AS total"+from).bind(courseId,courseId,subjectId,subjectId,chapterId,chapterId,testId,testId,q,pattern).first();
+    const rows=await env.DB.prepare("SELECT q.id,q.test_id,q.question_text,q.options_json,q.correct_option,q.explanation,q.marks,q.sort_order,t.title AS test_title,ch.id AS chapter_id,ch.title AS chapter_title,s.id AS subject_id,s.title AS subject_title,c.id AS course_id,c.title AS course_title"+from+" ORDER BY c.title,s.sort_order,ch.sort_order,t.title,q.sort_order,q.id LIMIT ? OFFSET ?")
+      .bind(courseId,courseId,subjectId,subjectId,chapterId,chapterId,testId,testId,q,pattern,pageSize,(page-1)*pageSize).all();
+    return json({questions:rows.results,total:Number(total.total)||0,page,pageSize});
+  }
+
+  // Aggregated test analytics for administrators.
+  if (method === "GET" && path === "/v1/admin/test-analytics") {
+    if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);
+    const courseId=text(url.searchParams.get("courseId"),64);
+    const courseFilter="(?='' OR c.id=?)";
+    const summary=await env.DB.prepare(`
+      SELECT COUNT(DISTINCT t.id) AS tests,
+      COUNT(a.id) AS attempts,
+      COUNT(DISTINCT a.student_id) AS students,
+      ROUND(AVG(CASE WHEN a.status='submitted' AND a.total_marks>0 THEN a.score*100.0/a.total_marks END),2) AS average_percentage,
+      SUM(CASE WHEN a.status='submitted' AND a.score>=t.pass_marks THEN 1 ELSE 0 END) AS passed,
+      SUM(CASE WHEN a.status='submitted' AND a.score<t.pass_marks THEN 1 ELSE 0 END) AS failed
+      FROM tests t JOIN chapters ch ON ch.id=t.chapter_id JOIN subjects s ON s.id=ch.subject_id JOIN courses c ON c.id=s.course_id
+      LEFT JOIN test_attempts a ON a.test_id=t.id
+      WHERE ${courseFilter} AND t.status='published'
+    `).bind(courseId,courseId).first();
+    const rows=await env.DB.prepare(`
+      SELECT t.id,t.title,c.title AS course_title,s.title AS subject_title,ch.title AS chapter_title,
+      COUNT(a.id) AS attempts,COUNT(DISTINCT a.student_id) AS students,
+      ROUND(AVG(CASE WHEN a.status='submitted' AND a.total_marks>0 THEN a.score*100.0/a.total_marks END),2) AS average_percentage,
+      SUM(CASE WHEN a.status='submitted' AND a.score>=t.pass_marks THEN 1 ELSE 0 END) AS passed,
+      SUM(CASE WHEN a.status='submitted' AND a.score<t.pass_marks THEN 1 ELSE 0 END) AS failed
+      FROM tests t JOIN chapters ch ON ch.id=t.chapter_id JOIN subjects s ON s.id=ch.subject_id JOIN courses c ON c.id=s.course_id
+      LEFT JOIN test_attempts a ON a.test_id=t.id
+      WHERE ${courseFilter} AND t.status='published'
+      GROUP BY t.id ORDER BY attempts DESC,t.title LIMIT 100
+    `).bind(courseId,courseId).all();
+    return json({summary:{tests:Number(summary.tests)||0,attempts:Number(summary.attempts)||0,students:Number(summary.students)||0,averagePercentage:Number(summary.average_percentage)||0,passed:Number(summary.passed)||0,failed:Number(summary.failed)||0},tests:rows.results});
+  }
+
   // Student test catalogue and server-graded exam attempts.
   if (method === "GET" && path === "/v1/tests") {
     if (!session) return json({ error: "UNAUTHENTICATED" }, 401);

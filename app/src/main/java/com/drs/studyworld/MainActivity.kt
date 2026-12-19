@@ -67,6 +67,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,6 +84,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.drs.studyworld.core.auth.AuthHttpRepository
+import com.drs.studyworld.core.auth.LoginRequest
+import kotlinx.coroutines.launch
 
 private val Night = Color(0xFF07111F)
 private val Panel = Color(0xFF101F33)
@@ -437,26 +441,50 @@ private fun ModuleDetailScreen(module: StudyModule, onBack: () -> Unit) {
 private fun LoginScreen() {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var message by remember { mutableStateOf("Sign in will activate after the backend is connected.") }
+    var message by remember { mutableStateOf("Sign in securely with your DRS account.") }
+    var busy by remember { mutableStateOf(false) }
+    var signedInAs by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val authRepository = remember { AuthHttpRepository() }
+
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 28.dp), verticalArrangement = Arrangement.Center) {
         Text("STUDENT ACCESS", color = Gold, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(10.dp))
-        Text("Welcome back.", color = White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
+        Text(if (signedInAs == null) "Welcome back." else "Welcome, $signedInAs", color = White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
         Text("Sign in to your DRS learning account.", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp, bottom = 24.dp))
-        OutlinedTextField(value = email, onValueChange = { email = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Email address") })
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation(), label = { Text("Password") })
-        Spacer(Modifier.height(18.dp))
-        Button(onClick = {
-            message = when {
-                email.isBlank() || password.isBlank() -> "Enter both email and password."
-                else -> "Backend is not connected yet. No login request was sent and no account was verified."
+        if (signedInAs == null) {
+            OutlinedTextField(value = email, onValueChange = { email = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Email address") })
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation(), label = { Text("Password") })
+            Spacer(Modifier.height(18.dp))
+            Button(
+                enabled = !busy && email.isNotBlank() && password.isNotBlank(),
+                onClick = {
+                    busy = true
+                    message = "Connecting securely..."
+                    scope.launch {
+                        val result = authRepository.signIn(LoginRequest(email, password))
+                        busy = false
+                        result.onSuccess { session ->
+                            signedInAs = session.user.displayName
+                            message = "Signed in successfully. Role: ${session.user.roles.joinToString()}"
+                            password = ""
+                        }.onFailure { error ->
+                            message = error.message ?: "Login nahi ho paya. Dobara try karein."
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (busy) "Signing in..." else "Sign in") }
+        } else {
+            Button(onClick = { signedInAs = null; message = "Signed out of this screen session." }, modifier = Modifier.fillMaxWidth()) {
+                Text("Back")
             }
-        }, modifier = Modifier.fillMaxWidth()) { Text("Sign in") }
+        }
         Spacer(Modifier.height(14.dp))
         Text(message, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
         Spacer(Modifier.height(18.dp))
-        Text("Account creation and password recovery will be enabled through the secured backend.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+        Text("New student registration and password recovery are not enabled yet.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
     }
 }
 

@@ -70,31 +70,31 @@ button,input,textarea,select{font:inherit}.shell{max-width:1500px;margin:auto;pa
   <div class="status" id="wizStatus">Select a course to begin.</div>
  </div>
  <div class="editor">
-  <div class="field"><label>Content type</label><select class="input" id="contentKind"><option value="subjects">Subject</option><option value="chapters">Chapter</option><option value="lessons">Recorded video lesson</option><option value="resources">Notes / PDF / Link</option><option value="tests">Test</option></select></div>
+  <div class="field"><label>Content type</label><select class="input" id="contentKind"><option value="subjects">Subject</option><option value="chapters">Chapter</option><option value="lessons">Recorded video lesson</option><option value="resources">Notes / PDF / Link</option><option value="tests">Mock Test</option></select></div>
   <div class="field"><label>Parent ID</label><input class="input" id="contentParent" placeholder="Course / Subject / Chapter ID"></div>
   <div class="field wide"><label>Title</label><input class="input" id="contentTitle" maxlength="160" placeholder="Content title"></div>
   <div class="field wide"><label>Description</label><textarea class="input" id="contentDescription" maxlength="3000" placeholder="Optional details"></textarea></div>
   <div class="field" id="contentUrlWrap"><label id="contentUrlLabel">External video / file URL (HTTPS only)</label><input class="input" id="contentUrl" type="url" inputmode="url" placeholder="https://..."><div class="muted" id="contentUrlHelp">External link only — no file upload and no DRS Cloud storage consumption.</div></div>
   <div class="field" id="contentTypeWrap"><label>Resource type</label><select class="input" id="resourceType"><option value="note">Note</option><option value="pdf">PDF</option><option value="link">External link</option></select></div>
   <div class="field"><label>Sort order</label><input class="input" id="contentOrder" type="number" min="0" value="0"></div>
-  <div class="field" id="durationWrap"><label>Duration (seconds for lesson / minutes for test)</label><input class="input" id="contentDuration" type="number" min="0" value="0"></div>
-  <div class="field" id="marksWrap"><label>Total marks (tests)</label><input class="input" id="contentMarks" type="number" min="0" value="0"></div>
-<div class="field" id="testAccessWrap"><label>Test access</label><select class="input" id="testAccess"><option value="free">Free</option><option value="paid">Paid</option></select></div>
+  <div class="field" id="durationWrap"><label id="durationLabel">Mock Test timer (minutes)</label><input class="input" id="contentDuration" type="number" min="0" value="0"></div>
+  <div class="field" id="marksWrap"><label>Total marks</label><input class="input" id="contentMarks" type="number" min="0" value="0"></div>
+<div class="field" id="testAccessWrap"><label>Mock Test access</label><select class="input" id="testAccess"><option value="free">Free</option><option value="paid">Paid</option></select></div>
 <div class="field" id="testPriceWrap"><label>Test price (₹)</label><input class="input" id="testPrice" type="number" min="0" value="0"></div>
-<div class="field" id="negativeWrap"><label>Negative marking (marks per wrong answer)</label><input class="input" id="negativeMarking" type="number" min="0" max="100" step="0.25" value="0"></div>
-<div class="field" id="passWrap"><label>Pass marks</label><input class="input" id="passMarks" type="number" min="0" value="0"></div>
-<div class="field" id="attemptWrap"><label>Maximum attempts</label><input class="input" id="maxAttempts" type="number" min="1" max="100" value="1"></div>
+<div class="field" id="negativeWrap"><label>Negative marking per wrong answer (0 = off)</label><input class="input" id="negativeMarking" type="number" min="0" max="100" step="0.25" value="0"></div>
+<div class="field" id="passWrap"><label>Passing marks</label><input class="input" id="passMarks" type="number" min="0" value="0"></div>
+<div class="field" id="attemptWrap"><label>How many attempts allowed?</label><input class="input" id="maxAttempts" type="number" min="1" max="100" value="1"></div>
 <div class="field" id="shuffleWrap"><label>Question order</label><select class="input" id="shuffleQuestions"><option value="0">Keep fixed order</option><option value="1">Shuffle questions</option></select></div>
-<div class="field" id="autoSubmitWrap"><label>Time up action</label><select class="input" id="autoSubmit"><option value="1">Automatically submit</option><option value="0">Do not auto-submit</option></select></div>
+<div class="field" id="autoSubmitWrap"><label>When timer reaches zero</label><select class="input" id="autoSubmit"><option value="1">Automatically submit</option><option value="0">Do not auto-submit</option></select></div>
 <div class="field" id="availableFromWrap"><label>Available from (optional)</label><input class="input" id="availableFrom" type="datetime-local"></div>
 <div class="field" id="availableUntilWrap"><label>Available until (optional)</label><input class="input" id="availableUntil" type="datetime-local"></div>
  </div>
  <div class="row"><button class="btn" id="saveContentBtn">Save as Draft</button><button class="btn secondary" id="clearContentBtn">Clear</button></div>
  <div class="status" id="contentStatus"></div>
  <div id="questionBuilder" style="border-top:1px solid var(--line);margin-top:16px;padding-top:16px">
-  <div class="eyebrow">TEST QUESTION BUILDER</div><h3 class="section-title">Add MCQ to a test</h3>
+  <div class="eyebrow">MOCK TEST QUESTIONS</div><h3 class="section-title">Add questions to selected Mock Test</h3>
   <div class="editor">
-   <div class="field wide"><label>Test ID</label><input class="input" id="questionTestId" placeholder="Save a test first, then paste its ID"></div>
+   <div class="field wide"><label>Selected Mock Test (set automatically)</label><input class="input" id="questionTestId" readonly placeholder="Choose a test in the wizard or create a Mock Test below"><div class="muted">Technical ID is handled automatically; students never need to enter it.</div></div>
    <div class="field wide"><label>Question</label><textarea class="input" id="questionText" maxlength="4000" placeholder="Write question here"></textarea></div>
    <div class="field"><label>Option A</label><input class="input" id="optionA" maxlength="500"></div>
    <div class="field"><label>Option B</label><input class="input" id="optionB" maxlength="500"></div>
@@ -106,12 +106,12 @@ button,input,textarea,select{font:inherit}.shell{max-width:1500px;margin:auto;pa
   </div>
   <button class="btn" id="addQuestionBtn">Add question</button><div class="status" id="questionStatus"></div>
   <div style="border-top:1px solid var(--line);margin-top:18px;padding-top:16px">
-   <div class="eyebrow">BULK QUESTION IMPORT</div><h3 class="section-title">Paste 1–500 MCQs together</h3>
+   <div class="eyebrow">BULK QUESTION IMPORT</div><h3 class="section-title">Add 1–500 MCQs together</h3>
    <p class="muted">Har question ka block blank line se alag rakhein. Question, A, B, C, D aur Answer dena zaroori hai. Answer A/B/C/D ya 1/2/3/4 ho sakta hai.</p>
    <div class="editor"><div class="field"><label>Ready-made practice pack</label><select class="input" id="mockPackSelect"><option value="">Choose a practice pack</option></select></div><div class="field" style="align-self:end"><button class="btn secondary" id="loadMockPackBtn" type="button">Load 15 questions</button></div></div><p class="muted">Starter practice packs are editable. They are not official exam papers; check each question before publishing.</p>
    <div class="field wide"><label>Bulk question text</label><textarea class="input" id="bulkQuestions" style="min-height:260px" placeholder="Question: Bharat ki rajdhani kya hai?&#10;A: Jaipur&#10;B: New Delhi&#10;C: Mumbai&#10;D: Bhopal&#10;Answer: B&#10;Explanation: New Delhi Bharat ki rajdhani hai.&#10;&#10;Question: ...&#10;A: ...&#10;B: ...&#10;C: ...&#10;D: ...&#10;Answer: A"></textarea></div>
    <div class="row"><button class="btn" id="previewBulkBtn">Check questions</button><button class="btn" id="importBulkBtn" disabled>Import all questions</button></div>
-   <div class="row" style="margin-top:10px"><button class="btn" id="createMockTestBtn" type="button">Create test + import + publish</button><span class="muted">Selected Chapter में नया Mock Test बनेगा; सभी सवाल import होंगे और test publish होगा.</span></div>
+   <div class="row" style="margin-top:10px"><button class="btn" id="createMockTestBtn" type="button">Create Mock Test + add questions + publish</button><span class="muted">Chapter चुनें, सवाल जाँचें और Mock Test एक साथ बनाएँ.</span></div>
    <div class="status" id="bulkStatus"></div>
   </div>
  </div>
@@ -620,9 +620,9 @@ $("loadMockPackBtn").addEventListener("click",()=>{
  $("bulkQuestions").value=pack.text;
  $("contentTitle").value=pack.title;
  $("contentKind").value="tests";syncContentFields();
- $("contentDuration").value="15";$("contentMarks").value="15";$("passMarks").value="9";
+ $("contentDuration").value="15";$("contentMarks").value="15";$("passMarks").value="9";$("durationLabel").textContent="Mock Test timer (minutes)";
  $("negativeMarking").value="0";$("maxAttempts").value="3";$("shuffleQuestions").value="0";
- setStatus("bulkStatus",pack.title+" loaded. Pehle test Draft save karein; phir Test ID se questions check/import karein.","ok");
+ setStatus("bulkStatus",pack.title+" loaded. Questions load ho gaye. Chapter select karke “Create Mock Test” dabayein; questions import aur publish ho jayenge.","ok");
 });
 async function createMockTestFromPack(){
  const chapterId=$("wizChapter").value;
@@ -631,6 +631,7 @@ async function createMockTestFromPack(){
  try{questions=parseBulkQuestions()}catch(e){setStatus("bulkStatus",e.message,"error");return}
  const pack=(window.DRS_MOCK_TEST_PACKS||[]).find(x=>x.id===mockPackSelect.value);
  const title=($("contentTitle").value.trim()||pack?.title||"Practice Mock Test").slice(0,160);
+ if(!title.trim()){setStatus("bulkStatus","Mock Test ka naam likhein.","error");return}
  const duration=Math.max(1,Math.min(600,Number($("contentDuration").value)||15));
  const passMarks=Math.max(0,Math.min(questions.length,Number($("passMarks").value)||Math.ceil(questions.length*0.6)));
  const payload={chapterId,title,description:"Practice mock test. Starter questions must be reviewed by the administrator before use.",durationMinutes:duration,totalMarks:questions.length,isFree:true,priceRupees:0,negativeMarking:Number($("negativeMarking").value)||0,passMarks,maxAttempts:Math.max(1,Math.min(100,Number($("maxAttempts").value)||3)),shuffleQuestions:$("shuffleQuestions").value==="1",autoSubmit:true};
@@ -688,7 +689,7 @@ $("importBulkBtn").addEventListener("click",async()=>{
 });
 $("addQuestionBtn").addEventListener("click",addQuestion);
 $("publishBtn").addEventListener("click",publishContent);syncContentFields();
-document.querySelectorAll(".nav-btn").forEach(btn=>btn.addEventListener("click",()=>showPage(btn.dataset.page)));document.querySelectorAll("[data-go]").forEach(btn=>btn.addEventListener("click",()=>showPage(btn.dataset.go)));function showPage(name){const modeMap={video:"lessons",notes:"resources",testbuilder:"tests"};if(["video","notes","testbuilder"].includes(name)){const kind=modeMap[name];$("contentKind").value=kind;syncContentFields();$("questionBuilder").classList.toggle("hidden",name!=="testbuilder");$("learningPageTitle").textContent=name==="video"?"Video Manager":name==="notes"?"Notes & PDF Manager":"Test Builder";$("learningPageHelp").textContent=name==="video"?"Recorded video lessons ke HTTPS/YouTube links manage karein.":name==="notes"?"Notes aur PDF ke external links manage karein.":"MCQ tests banayein, questions import karein aur publish karein.";}else if(name==="learning"){$("contentKind").value="subjects";syncContentFields();$("questionBuilder").classList.add("hidden");$("learningPageTitle").textContent="Curriculum Manager";$("learningPageHelp").textContent="Course, Subject aur Chapter structure manage karein.";}if(name==="students"&&accessToken)loadStudents(1);if(name==="library"&&accessToken)loadBooks();if(name==="questionbank"&&accessToken)loadQbCourses();if(name==="reports"&&accessToken)loadAnalytics();if(name==="notifications"&&accessToken)loadAnnouncements();if(name==="timetable"&&accessToken)loadTimetable();document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.page===name));const target=$("page-"+(["video","notes","testbuilder"].includes(name)?"learning":name));if(target)target.classList.add("active");}
+document.querySelectorAll(".nav-btn").forEach(btn=>btn.addEventListener("click",()=>showPage(btn.dataset.page)));document.querySelectorAll("[data-go]").forEach(btn=>btn.addEventListener("click",()=>showPage(btn.dataset.go)));function showPage(name){$("durationLabel").textContent=name==="video"?"Video duration (seconds)":"Mock Test timer (minutes)";const modeMap={video:"lessons",notes:"resources",testbuilder:"tests"};if(["video","notes","testbuilder"].includes(name)){const kind=modeMap[name];$("contentKind").value=kind;syncContentFields();$("questionBuilder").classList.toggle("hidden",name!=="testbuilder");$("learningPageTitle").textContent=name==="video"?"Video Manager":name==="notes"?"Notes & PDF Manager":"Test Builder";$("learningPageHelp").textContent=name==="video"?"Recorded video lessons ke HTTPS/YouTube links manage karein.":name==="notes"?"Notes aur PDF ke external links manage karein.":"MCQ tests banayein, questions import karein aur publish karein.";}else if(name==="learning"){$("contentKind").value="subjects";syncContentFields();$("questionBuilder").classList.add("hidden");$("learningPageTitle").textContent="Curriculum Manager";$("learningPageHelp").textContent="Course, Subject aur Chapter structure manage karein.";}if(name==="students"&&accessToken)loadStudents(1);if(name==="library"&&accessToken)loadBooks();if(name==="questionbank"&&accessToken)loadQbCourses();if(name==="reports"&&accessToken)loadAnalytics();if(name==="notifications"&&accessToken)loadAnnouncements();if(name==="timetable"&&accessToken)loadTimetable();document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.page===name));const target=$("page-"+(["video","notes","testbuilder"].includes(name)?"learning":name));if(target)target.classList.add("active");}
 $("logoutBtn").addEventListener("click", async function(){ if(refreshToken){ await fetch(apiBase+"/v1/auth/logout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({refreshToken:refreshToken})}).catch(function(){}); } accessToken=""; refreshToken=""; currentUser=null; courses=[]; $("appView").classList.add("hidden"); $("loginView").classList.remove("hidden"); setConnected(false); setStatus("loginStatus","Signed out."); });
 </script>
 </body></html>

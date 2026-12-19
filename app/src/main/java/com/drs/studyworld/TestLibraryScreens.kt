@@ -560,3 +560,80 @@ fun AnnouncementsScreen(accessToken: String) {
         }
     }
 }
+
+
+private data class TimetableEntry(
+    val id: String, val title: String, val description: String, val day: Int,
+    val start: String, val end: String, val course: String
+)
+
+@Composable
+fun StudentTimetableScreen(accessToken: String) {
+    var entries by remember { mutableStateOf<List<TimetableEntry>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    suspend fun refresh() {
+        loading = true
+        try {
+            val json = apiJson("https://drs-study-world-api.gyarasigujjar57.workers.dev", "/v1/timetable", accessToken)
+            val array = json.optJSONArray("entries")
+            entries = buildList {
+                for (i in 0 until (array?.length() ?: 0)) {
+                    val item = array?.optJSONObject(i) ?: continue
+                    add(TimetableEntry(item.optString("id"), item.optString("title"), item.optString("description"),
+                        item.optInt("day_of_week"), item.optString("start_time"), item.optString("end_time"),
+                        item.optString("course_title", "General")))
+                }
+            }
+            error = null
+        } catch (e: Exception) { error = e.message ?: "Timetable load nahi hua." }
+        loading = false
+    }
+    LaunchedEffect(accessToken) { refresh() }
+    val dayNames = listOf("", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().background(ExamBg),
+        contentPadding = PaddingValues(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("WEEKLY PLAN", color = ExamGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Text("My Timetable", color = ExamText, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Institute aur course ka weekly schedule", color = ExamMuted, fontSize = 12.sp)
+                }
+                OutlinedButton(onClick = { scope.launch { refresh() } }) { Text("Refresh") }
+            }
+        }
+        if (loading) item { CircularProgressIndicator(color = ExamBlue) }
+        error?.let { msg -> item { Text(msg, color = Color(0xFFFF9B9B), fontSize = 12.sp) } }
+        if (!loading && entries.isEmpty() && error == null) item {
+            Card(colors = CardDefaults.cardColors(containerColor = ExamPanel), shape = RoundedCornerShape(18.dp)) {
+                Text("Abhi timetable publish nahi hua hai.", color = ExamMuted, modifier = Modifier.padding(18.dp))
+            }
+        }
+        entries.groupBy { it.day }.toSortedMap().forEach { (day, sessions) ->
+            item {
+                Text(dayNames.getOrElse(day) { "Day $day" }.uppercase(), color = ExamGold,
+                    fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
+            }
+            items(sessions, key = { it.id }) { entry ->
+                Card(colors = CardDefaults.cardColors(containerColor = ExamPanel), shape = RoundedCornerShape(18.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.width(82.dp)) {
+                            Text(entry.start, color = ExamBlue, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(entry.end, color = ExamMuted, fontSize = 11.sp)
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(entry.title, color = ExamText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            if (entry.description.isNotBlank()) Text(entry.description, color = ExamMuted, fontSize = 12.sp)
+                            Text(entry.course.ifBlank { "General" }, color = ExamGold, fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

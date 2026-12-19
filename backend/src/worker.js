@@ -214,6 +214,143 @@ async function handle(request, env) {
 
   const session = await authenticate(request, env);
 
+
+  // Student test catalogue and server-graded exam attempts.
+  if (method === "GET" && path === "/v1/tests") {
+    if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
+    const rows = await env.DB.prepare(`
+      SELECT t.id,t.title,t.description,t.duration_minutes,t.total_marks,t.negative_marking,t.pass_marks,t.max_attempts,t.shuffle_questions,t.auto_submit,t.available_from,t.available_until,
+      c.id AS course_id,c.title AS course_title,
+      CASE WHEN (? IN ('admin','owner')) OR (c.is_free=1 OR e.status='active') THEN 1 ELSE 0 END AS unlocked
+      FROM tests t
+      JOIN chapters ch ON ch.id=t.chapter_id AND ch.status='published'
+      JOIN subjects s ON s.id=ch.subject_id AND s.status='published'
+      JOIN courses c ON c.id=s.course_id AND c.status='published'
+      LEFT JOIN course_enrollments e ON e.course_id=c.id AND e.student_id=? AND e.status='active'
+      WHERE t.status='published'
+      ORDER BY t.updated_at DESC
+    `).bind(session.role,session.user_id).all();
+    return json({ tests: rows.results });
+  }
+
+  const studentTest = path.match(/^\\/v1\\/tests\\/([a-f0-9-]+)$/i);
+  if (studentTest && method === "GET") {
+    if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
+    const testId = studentTest[1];
+    const test = await env.DB.prepare(`
+      SELECT t.id,t.title,t.description,t.duration_minutes,t.total_marks,t.negative_marking,t.pass_marks,t.max_attempts,t.shuffle_questions,t.auto_submit,t.available_from,t.available_until,
+      c.is_free AS course_is_free
+      FROM tests t JOIN chapters ch ON ch.id=t.chapter_id
+      JOIN subjects s ON s.id=ch.subject_id JOIN courses c ON c.id=s.course_id
+      WHERE t.id=? AND t.status='published' AND ch.status='published' AND s.status='published' AND c.status='published'
+    `).bind(testId).first();
+    if (!test) return json({ error: "TEST_NOT_FOUND" }, 404);
+    const enrollment = Number(test.course_is_free)===1 || adminOnly(session) ? true :
+      !!(await env.DB.prepare("SELECT id FROM course_enrollments e JOIN chapters ch ON ch.id=? JOIN subjects s ON s.id=ch.subject_id WHERE e.course_id=s.course_id AND e.student_id=? AND e.status='active'").bind((await env.DB.prepare("SELECT chapter_id FROM tests WHERE id=?").bind(testId).first()).chapter_id,session.user_id).first());
+    if (!enrollment) return json({ error: "COURSE_LOCKED" }, 403);
+    const questions = await env.DB.prepare("SELECT id,question_text,options_json,marks,sort_order FROM test_questions WHERE test_id=? ORDER BY sort_order,id").bind(testId).all();
+    return json({ test, questions: questions.results.map(q => ({...q, options: JSON.parse(q.options_json || "[]")})) });
+  }
+
+  const testAttemptStart = path.match(/^\\/v1\\/tests\\/([a-f0-9-]+)\\/attempts$/i);
+  if (testAttemptStart && method === "POST") {
+    if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
+    const testId = testAttemptStart[1], now = Math.floor(Date.now()/1000);
+    const test = await env.DB.prepare(`
+      SELECT t.id,t.max_attempts,t.available_from,t.available_until,t.is_free,c.is_free AS course_is_free
+      FROM tests t JOIN chapters ch ON ch.id=t.chapter_id JOIN subjects s ON s.id=ch.subject_id
+      JOIN courses c ON c.id=s.course_id
+      WHERE t.id=? AND t.status='published' AND ch.status='published' AND s.status='published' AND c.status='published'
+    `).bind(testId).first();
+    if (!test) return json({ error: "TEST_NOT_FOUND" }, 404);
+    if (Number(test.course_is_free)!==1 && !adminOnly(session)) {
+      const enrolled = await env.DB.prepare("SELECT e.id FROM course_enrollments e JOIN subjects s ON s.course_id=e.course_id JOIN chapters ch ON ch.subject_id=s.id JOIN tests t ON t.chapter_id=ch.id WHERE t.id=? AND e.student_id=? AND e.status='active'").bind(testId,session.user_id).first();
+      if (!enrolled) return json({ error: "COURSE_LOCKED" }, 403);
+    }
+    if (Number(test.is_free)===0 && !adminOnly(session)) return json({ error: "PAID_TEST_LOCKED" }, 403);
+    if (test.available_from && now < test.available_from) return json({ error: "TEST_NOT_STARTED" }, 403);
+    if (test.available_until && now > test.available_until) return json({ error: "TEST_CLOSED" }, 403);
+    const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM test_attempts WHERE test_id=? AND student_id=?").bind(testId,session.user_id).first();
+    if (Number(count.total)>=Math.max(1,Number(test.max_attempts)||1)) return json({ error: "MAX_ATTEMPTS_REACHED" }, 409);
+    const questionCount = await env.DB.prepare("SELECT COUNT(*) AS total FROM test_questions WHERE test_id=?").bind(testId).first();
+    if (!Number(questionCount.total)) return json({ error: "TEST_HAS_NO_QUESTIONS" }, 409);
+    const attemptId=crypto.randomUUID();
+    await env.DB.prepare("INSERT INTO test_attempts(id,test_id,student_id,status,started_at) VALUES(?,?,?,'started',?)").bind(attemptId,testId,session.user_id,now).run();
+    return json({ attemptId,startedAt:now,questionCount:Number(questionCount.total) },201);
+  }
+
+  const testAttemptSubmit = path.match(/^\\/v1\\/tests\\/([a-f0-9-]+)\\/attempts\\/([a-f0-9-]+)\\/submit$/i);
+  if (testAttemptSubmit && method === "POST") {
+    if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
+    const testId=testAttemptSubmit[1],attemptId=testAttemptSubmit[2],data=await body(request),now=Math.floor(Date.now()/1000);
+    const attempt=await env.DB.prepare("SELECT id,status,started_at FROM test_attempts WHERE id=? AND test_id=? AND student_id=?").bind(attemptId,testId,session.user_id).first();
+    if (!attempt) return json({ error: "ATTEMPT_NOT_FOUND" },404);
+    if (attempt.status!=="started") return json({ error: "ATTEMPT_ALREADY_SUBMITTED" },409);
+    const test=await env.DB.prepare("SELECT duration_minutes,negative_marking,pass_marks FROM tests WHERE id=? AND status='published'").bind(testId).first();
+    if (!test) return json({ error:"TEST_NOT_FOUND" },404);
+    const answers=data.answers && typeof data.answers==="object" && !Array.isArray(data.answers) ? data.answers : {};
+    const rows=await env.DB.prepare("SELECT id,question_text,options_json,correct_option,explanation,marks FROM test_questions WHERE test_id=? ORDER BY sort_order,id").bind(testId).all();
+    const known=new Set(rows.results.map(q=>q.id));
+    for(const key of Object.keys(answers)) if(!known.has(key)) return json({error:"UNKNOWN_QUESTION",questionId:key},400);
+    const durationSeconds=Math.max(0,Number(test.duration_minutes)||0)*60;
+    if(durationSeconds>0 && now-attempt.started_at>durationSeconds+30) return json({error:"ATTEMPT_TIME_EXPIRED"},409);
+    let score=0,correct=0,incorrect=0,unanswered=0,totalMarks=0;
+    const review=[];
+    for(const q of rows.results){
+      const options=JSON.parse(q.options_json||"[]"),selected=answers[q.id];
+      const hasAnswer=Number.isInteger(selected)&&selected>=0&&selected<options.length;
+      totalMarks+=Number(q.marks)||1;
+      let awarded=0;
+      if(!hasAnswer) unanswered++;
+      else if(selected===Number(q.correct_option)){correct++;awarded=Number(q.marks)||1;score+=awarded;}
+      else {incorrect++;awarded=-(Number(test.negative_marking)||0);score+=awarded;}
+      review.push({id:q.id,questionText:q.question_text,options,selectedOption:hasAnswer?selected:null,correctOption:Number(q.correct_option),explanation:q.explanation,marks:Number(q.marks)||1});
+    }
+    score=Math.max(0,Math.round(score*100)/100);
+    const answersJson=JSON.stringify(answers);
+    const changed=await env.DB.prepare("UPDATE test_attempts SET status='submitted',answers_json=?,score=?,total_marks=?,correct_count=?,incorrect_count=?,unanswered_count=?,submitted_at=? WHERE id=? AND status='started'").bind(answersJson,score,totalMarks,correct,incorrect,unanswered,now,attemptId).run();
+    if(!changed.meta||changed.meta.changes!==1) return json({error:"ATTEMPT_ALREADY_SUBMITTED"},409);
+    return json({result:{attemptId,testId,score,totalMarks,correctCount:correct,incorrectCount:incorrect,unansweredCount:unanswered,accuracy:rows.results.length?Math.round(correct/rows.results.length*10000)/100:0,passed:score>=Number(test.pass_marks||0),startedAt:attempt.started_at,submittedAt:now},review});
+  }
+
+  // Digital library: student catalogue and admin-managed external HTTPS resources.
+  if (method === "GET" && path === "/v1/library/books") {
+    if (!session) return json({ error: "UNAUTHENTICATED" },401);
+    const rows=await env.DB.prepare(`
+      SELECT b.id,b.title,b.author,b.description,b.category,b.cover_url,b.resource_url,b.is_free,b.course_id,
+      CASE WHEN (? IN ('admin','owner')) OR b.is_free=1 OR (e.status='active') THEN 1 ELSE 0 END AS unlocked
+      FROM library_books b LEFT JOIN course_enrollments e ON e.course_id=b.course_id AND e.student_id=? AND e.status='active'
+      WHERE b.status='published' ORDER BY b.sort_order,b.updated_at DESC
+    `).bind(session.role,session.user_id).all();
+    return json({books:rows.results});
+  }
+
+  if (path === "/v1/admin/library/books" && (method === "GET" || method === "POST")) {
+    if (!adminOnly(session)) return json({error:"FORBIDDEN"},session?403:401);
+    if (method==="GET") {
+      const rows=await env.DB.prepare("SELECT id,title,author,description,category,cover_url,resource_url,course_id,is_free,status,sort_order,created_at,updated_at FROM library_books ORDER BY sort_order,updated_at DESC").all();
+      return json({books:rows.results});
+    }
+    const data=await body(request),title=text(data.title,160),resourceUrl=text(data.resourceUrl,2048),coverUrl=text(data.coverUrl,2048);
+    if(title.length<2||!validHttpsUrl(resourceUrl)||(coverUrl&&!validHttpsUrl(coverUrl))) return json({error:"INVALID_BOOK",message:"Title and valid HTTPS resource URL are required; cover URL must also use HTTPS."},400);
+    const courseId=text(data.courseId,64);
+    if(courseId&&!await env.DB.prepare("SELECT id FROM courses WHERE id=?").bind(courseId).first()) return json({error:"COURSE_NOT_FOUND"},404);
+    const id=crypto.randomUUID(),now=Math.floor(Date.now()/1000);
+    await env.DB.prepare("INSERT INTO library_books(id,title,author,description,category,cover_url,resource_url,course_id,is_free,status,sort_order,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,'draft',?,?,?,?)")
+      .bind(id,title,text(data.author,160),text(data.description,3000),text(data.category,80)||"General",coverUrl,resourceUrl,courseId||null,data.isFree===false?0:1,Math.max(0,Math.min(100000,Number(data.sortOrder)||0)),session.user_id,now,now).run();
+    await env.DB.prepare("INSERT INTO audit_events(id,actor_id,action,target_type,target_id,created_at) VALUES(?,?,?,?,?,?)").bind(crypto.randomUUID(),session.user_id,"library.book.create","library_book",id,now).run();
+    return json({id,status:"draft"},201);
+  }
+  const bookStatus=path.match(/^\\/v1\\/admin\\/library\\/books\\/([a-f0-9-]+)$/i);
+  if(bookStatus&&method==="PATCH"){
+    if(!adminOnly(session)) return json({error:"FORBIDDEN"},session?403:401);
+    const data=await body(request),id=bookStatus[1],status=text(data.status,20);
+    if(!["draft","published","archived"].includes(status)) return json({error:"INVALID_STATUS"},400);
+    const updated=await env.DB.prepare("UPDATE library_books SET status=?,updated_at=? WHERE id=?").bind(status,Math.floor(Date.now()/1000),id).run();
+    if(!updated.meta||updated.meta.changes!==1) return json({error:"BOOK_NOT_FOUND"},404);
+    return json({ok:true,status});
+  }
+
   if (method === "GET" && path === "/v1/courses") {
     if (!session) return json({ error: "UNAUTHENTICATED" }, 401);
     const result = await env.DB.prepare(`

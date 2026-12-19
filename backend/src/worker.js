@@ -83,7 +83,7 @@ async function handle(request, env) {
     const existing = await env.DB.prepare("SELECT id FROM users WHERE role IN ('admin','owner') LIMIT 1").first();
     if (existing) return json({ error: "BOOTSTRAP_CLOSED" }, 409);
     const email = text(data.email, 254).toLowerCase(), name = text(data.displayName, 80), password = rawText(data.password, 256);
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || name.length < 2 || password.length < 12) return json({ error: "INVALID_INPUT", message: "Valid email, display name and password of at least 12 characters are required." }, 400);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || name.length < 2) {
     const salt = randomToken(), hash = await passwordHash(password, salt, env), id = crypto.randomUUID();
     try {
       await env.DB.prepare("INSERT INTO users(id,email,display_name,password_hash,salt,role,active,created_at) VALUES(?,?,?,?,?,'owner',1,?)")

@@ -534,7 +534,7 @@ async function handle(request, env) {
     return json({ id, testId }, 201);
   }
 
-  const questionItemRoute = path.match(/^\\/v1\\/admin\\/learning\\/tests\\/([a-f0-9-]+)\\/questions\\/([a-f0-9-]+)$/i);
+  const questionItemRoute = path.match(/^\/v1\/admin\/learning\/tests\/([a-f0-9-]+)\/questions\/([a-f0-9-]+)$/i);
   if (questionItemRoute && (method === "PATCH" || method === "DELETE")) {
     if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);
     const testId=questionItemRoute[1], questionId=questionItemRoute[2];

@@ -514,8 +514,6 @@ $("loadAnalyticsBtn").addEventListener("click",loadAnalytics);$("refreshAnalytic
 
 const timetableDays=["","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
 
-const timetableDays=["","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
-
 async function loadTimetable(){
  setStatus("timetableStatus","Loading timetable...");
  try{const d=await api("/v1/admin/timetable"),b=$("timetableRows");b.replaceChildren();const rows=d.entries||[];

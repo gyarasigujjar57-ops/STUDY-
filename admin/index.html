@@ -196,7 +196,16 @@ button,input,textarea,select{font:inherit}.shell{max-width:1500px;margin:auto;pa
 <div class="card"><div class="field"><label>Course filter (optional Course ID)</label><input class="input" id="analyticsCourseId" placeholder="Blank = all courses"></div><button class="btn" id="loadAnalyticsBtn">Load analytics</button><div class="status" id="analyticsStatus"></div></div>
 <div class="grid" style="margin-top:16px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">
 <div class="card"><div class="muted">Published tests</div><div class="title" id="anTests">—</div></div><div class="card"><div class="muted">Attempts</div><div class="title" id="anAttempts">—</div></div><div class="card"><div class="muted">Students</div><div class="title" id="anStudents">—</div></div><div class="card"><div class="muted">Average score %</div><div class="title" id="anAverage">—</div></div><div class="card"><div class="muted">Passed</div><div class="title" id="anPassed">—</div></div><div class="card"><div class="muted">Failed</div><div class="title" id="anFailed">—</div></div></div>
-<div class="card" style="margin-top:16px"><h3 class="section-title">Test-wise performance</h3><div class="tablewrap"><table class="table" style="min-width:850px"><thead><tr><th>TEST</th><th>COURSE</th><th>SUBJECT</th><th>CHAPTER</th><th>ATTEMPTS</th><th>STUDENTS</th><th>AVG %</th><th>PASS</th><th>FAIL</th></tr></thead><tbody id="analyticsRows"><tr><td colspan="9" class="empty">Load analytics to see test performance.</td></tr></tbody></table></div></div></section><section class="page" id="page-notifications"><div class="page-head"><div><h2>Notifications</h2><p>Announcements to students.</p></div></div><div class="card"><p class="muted">Announcement and push-notification services are not yet implemented.</p></div></section><section class="page" id="page-settings"><div class="page-head"><div><h2>Settings & Roles</h2><p>Security and admin permissions.</p></div></div><div class="card"><p class="muted">Login checks Owner/Admin role. Granular teacher/editor role management is not yet implemented.</p></div></section><div class="status" id="appStatus"></div>
+<div class="card" style="margin-top:16px"><h3 class="section-title">Test-wise performance</h3><div class="tablewrap"><table class="table" style="min-width:850px"><thead><tr><th>TEST</th><th>COURSE</th><th>SUBJECT</th><th>CHAPTER</th><th>ATTEMPTS</th><th>STUDENTS</th><th>AVG %</th><th>PASS</th><th>FAIL</th></tr></thead><tbody id="analyticsRows"><tr><td colspan="9" class="empty">Load analytics to see test performance.</td></tr></tbody></table></div></div></section><section class="page" id="page-notifications">
+<div class="page-head"><div><h2>Student Announcements</h2><p>Publish in-app announcements for all learners or one enrolled course.</p></div><button class="btn secondary" id="refreshAnnouncementsBtn">Refresh</button></div>
+<div class="card"><h3 class="section-title">Create announcement</h3><div class="editor">
+<div class="field wide"><label>Title</label><input class="input" id="announcementTitle" maxlength="120" placeholder="e.g. Sunday mock test schedule"></div>
+<div class="field wide"><label>Message</label><textarea class="input" id="announcementMessage" maxlength="5000" placeholder="Write the announcement for students..."></textarea></div>
+<div class="field"><label>Audience</label><select class="input" id="announcementAudience"><option value="all">All students</option><option value="course">Specific course</option></select></div>
+<div class="field"><label>Course ID (only for specific course)</label><input class="input" id="announcementCourseId" placeholder="Paste course ID"></div>
+</div><div class="row"><button class="btn" id="publishAnnouncementBtn">Publish now</button><button class="btn secondary" id="saveAnnouncementDraftBtn">Save draft</button></div><div class="status" id="announcementStatus"></div></div>
+<div class="card" style="margin-top:16px"><h3 class="section-title">Announcement history</h3><div class="tablewrap"><table class="table" style="min-width:760px"><thead><tr><th>TITLE</th><th>AUDIENCE</th><th>COURSE</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody id="announcementRows"><tr><td colspan="5" class="empty">Load announcements.</td></tr></tbody></table></div></div>
+</section><section class="page" id="page-settings"><div class="page-head"><div><h2>Settings & Roles</h2><p>Security and admin permissions.</p></div></div><div class="card"><p class="muted">Login checks Owner/Admin role. Granular teacher/editor role management is not yet implemented.</p></div></section><div class="status" id="appStatus"></div>
 </main></div>
 </section>
 </div>
@@ -491,6 +500,34 @@ async function loadAnalytics(){const courseId=$("analyticsCourseId").value.trim(
  rows.forEach(x=>{const tr=document.createElement("tr");[x.title,x.course_title,x.subject_title,x.chapter_title,x.attempts,x.students,(x.average_percentage??0)+"%",x.passed,x.failed].forEach(v=>{const td=document.createElement("td");td.textContent=String(v??0);tr.append(td)});b.append(tr)});setStatus("analyticsStatus","Analytics updated.","ok")}
  catch(e){setStatus("analyticsStatus",e.message,"error")}}
 $("loadAnalyticsBtn").addEventListener("click",loadAnalytics);$("refreshAnalyticsBtn").addEventListener("click",loadAnalytics);
+
+async function loadAnnouncements(){
+ setStatus("announcementStatus","Loading announcements...");
+ try{
+  const d=await api("/v1/admin/announcements"),b=$("announcementRows");b.replaceChildren();
+  const rows=d.announcements||[];
+  if(!rows.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.className="empty";td.textContent="No announcements yet.";tr.append(td);b.append(tr)}
+  rows.forEach(x=>{
+   const tr=document.createElement("tr");
+   [x.title,x.audience==="all"?"All students":"Course",x.course_title||"—",x.status].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.append(td)});
+   const td=document.createElement("td"),btn=document.createElement("button");btn.className="btn secondary";btn.textContent=x.status==="published"?"Archive":"Publish";
+   btn.addEventListener("click",async()=>{try{await api("/v1/admin/announcements/"+encodeURIComponent(x.id),{method:"PATCH",body:JSON.stringify({status:x.status==="published"?"archived":"published"})});await loadAnnouncements()}catch(e){setStatus("announcementStatus",e.message,"error")}});
+   td.append(btn);tr.append(td);b.append(tr);
+  });
+  setStatus("announcementStatus","Loaded "+rows.length+" announcements.","ok");
+ }catch(e){setStatus("announcementStatus",e.message,"error")}
+}
+async function saveAnnouncement(status){
+ const payload={title:$("announcementTitle").value.trim(),message:$("announcementMessage").value.trim(),audience:$("announcementAudience").value,courseId:$("announcementCourseId").value.trim(),status};
+ try{
+  await api("/v1/admin/announcements",{method:"POST",body:JSON.stringify(payload)});
+  $("announcementTitle").value="";$("announcementMessage").value="";$("announcementCourseId").value="";
+  setStatus("announcementStatus",status==="published"?"Announcement published in the student app.":"Draft saved.","ok");await loadAnnouncements();
+ }catch(e){setStatus("announcementStatus",e.message,"error")}
+}
+$("publishAnnouncementBtn").addEventListener("click",()=>saveAnnouncement("published"));
+$("saveAnnouncementDraftBtn").addEventListener("click",()=>saveAnnouncement("draft"));
+$("refreshAnnouncementsBtn").addEventListener("click",loadAnnouncements);
 let parsedBulkQuestions=[];
 function parseBulkQuestions(){
  const raw=$("bulkQuestions").value.trim();
@@ -525,7 +562,7 @@ $("importBulkBtn").addEventListener("click",async()=>{
 });
 $("addQuestionBtn").addEventListener("click",addQuestion);
 $("publishBtn").addEventListener("click",publishContent);syncContentFields();
-document.querySelectorAll(".nav-btn").forEach(btn=>btn.addEventListener("click",()=>showPage(btn.dataset.page)));document.querySelectorAll("[data-go]").forEach(btn=>btn.addEventListener("click",()=>showPage(btn.dataset.go)));function showPage(name){if(name==="students"&&accessToken)loadStudents(1);if(name==="library"&&accessToken)loadBooks();if(name==="questionbank"&&accessToken)loadQbCourses();if(name==="reports"&&accessToken)loadAnalytics();document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.page===name));const target=$("page-"+name);if(target)target.classList.add("active");}
+document.querySelectorAll(".nav-btn").forEach(btn=>btn.addEventListener("click",()=>showPage(btn.dataset.page)));document.querySelectorAll("[data-go]").forEach(btn=>btn.addEventListener("click",()=>showPage(btn.dataset.go)));function showPage(name){if(name==="students"&&accessToken)loadStudents(1);if(name==="library"&&accessToken)loadBooks();if(name==="questionbank"&&accessToken)loadQbCourses();if(name==="reports"&&accessToken)loadAnalytics();if(name==="notifications"&&accessToken)loadAnnouncements();document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.page===name));const target=$("page-"+name);if(target)target.classList.add("active");}
 $("logoutBtn").addEventListener("click", async function(){ if(refreshToken){ await fetch(apiBase+"/v1/auth/logout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({refreshToken:refreshToken})}).catch(function(){}); } accessToken=""; refreshToken=""; currentUser=null; courses=[]; $("appView").classList.add("hidden"); $("loginView").classList.remove("hidden"); setConnected(false); setStatus("loginStatus","Signed out."); });
 </script>
 </body></html>

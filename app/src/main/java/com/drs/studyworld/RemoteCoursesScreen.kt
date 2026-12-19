@@ -1,6 +1,8 @@
 package com.drs.studyworld
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,7 +37,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-data class PublishedCourse(val id: String, val title: String, val description: String, val isFree: Boolean = true, val priceRupees: Int = 0, val discountPercent: Int = 0, val thumbnailUrl: String = "")
+data class PublishedCourse(val id: String, val title: String, val description: String, val isFree: Boolean = true, val priceRupees: Int = 0, val discountPercent: Int = 0, val thumbnailUrl: String = "", val unlocked: Boolean = true)
 
 private suspend fun fetchPublishedCourses(baseUrl: String, accessToken: String): List<PublishedCourse> = withContext(Dispatchers.IO) {
     val connection = URL(baseUrl.trimEnd('/') + "/v1/courses").openConnection() as HttpURLConnection
@@ -53,7 +55,7 @@ private suspend fun fetchPublishedCourses(baseUrl: String, accessToken: String):
         buildList {
             for (index in 0 until array.length()) {
                 val item = array.optJSONObject(index) ?: continue
-                add(PublishedCourse(item.optString("id"), item.optString("title"), item.optString("description"), item.optInt("is_free", 1) == 1, item.optInt("price_rupees", 0), item.optInt("discount_percent", 0), item.optString("thumbnail_url")))
+                add(PublishedCourse(item.optString("id"), item.optString("title"), item.optString("description"), item.optInt("is_free", 1) == 1, item.optInt("price_rupees", 0), item.optInt("discount_percent", 0), item.optString("thumbnail_url"), item.optInt("unlocked", if (item.optInt("is_free", 1) == 1) 1 else 0) == 1))
             }
         }
     } finally {
@@ -123,10 +125,10 @@ fun RemoteCoursesScreen(accessToken: String) {
         Text(message, color = Color(0xFF9BAFC7), fontSize = 12.sp)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(courses, key = { it.id }) { course ->
-                Card(modifier = Modifier.clickable(enabled = course.isFree) { selectedCourse = course }, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF101F33))) {
+                Card(modifier = Modifier.clickable(enabled = course.unlocked) { selectedCourse = course }, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF101F33))) {
                     Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
                         Text(course.title, color = Color(0xFFF4F7FC), fontSize = 16.sp)
-                        Text(if (course.isFree) "FREE • Open access" else "LOCKED • ₹" + course.priceRupees + (if (course.discountPercent > 0) " • " + course.discountPercent + "% off" else ""), color = if (course.isFree) Color(0xFF83E0BB) else Color(0xFFE8C36A), fontSize = 12.sp)
+                        Text(if (course.unlocked) { if (course.isFree) "FREE • Open access" else "ENROLLED • Access granted" } else "LOCKED • ₹" + course.priceRupees + (if (course.discountPercent > 0) " • " + course.discountPercent + "% off" else ""), color = if (course.unlocked) Color(0xFF83E0BB) else Color(0xFFE8C36A), fontSize = 12.sp)
                         Spacer(Modifier.height(5.dp))
                         Text(
                             course.description.ifBlank { "Course details Admin Panel se add honge." },
@@ -141,7 +143,7 @@ fun RemoteCoursesScreen(accessToken: String) {
 }
 
 
-private data class CurriculumItem(val id: String, val title: String, val description: String = "")
+private data class CurriculumItem(val id: String, val title: String, val description: String = "", val url: String = "", val type: String = "")
 private data class CurriculumChapter(
     val id: String, val title: String, val lessons: List<CurriculumItem>,
     val resources: List<CurriculumItem>, val tests: List<CurriculumItem>
@@ -173,7 +175,7 @@ private suspend fun fetchCurriculum(baseUrl: String, courseId: String, accessTok
                             return buildList {
                                 for (k in 0 until array.length()) {
                                     val item = array.optJSONObject(k) ?: continue
-                                    add(CurriculumItem(item.optString("id"), item.optString(titleKey), item.optString("description")))
+                                    add(CurriculumItem(item.optString("id"), item.optString(titleKey), item.optString("description"), item.optString(if (key == "lessons") "video_url" else "resource_url"), item.optString("resource_type")))
                                 }
                             }
                         }
@@ -193,6 +195,7 @@ private fun RemoteCurriculumScreen(baseUrl: String, course: PublishedCourse, acc
     var subjects by remember(course.id) { mutableStateOf<List<CurriculumSubject>>(emptyList()) }
     var loading by remember(course.id) { mutableStateOf(true) }
     var message by remember(course.id) { mutableStateOf("Syllabus load ho raha hai...") }
+    val context = LocalContext.current
 
     LaunchedEffect(course.id, baseUrl) {
         loading = true
@@ -216,8 +219,8 @@ private fun RemoteCurriculumScreen(baseUrl: String, course: PublishedCourse, acc
                         Text(subject.title, color = Color(0xFFE8C36A), fontSize = 17.sp)
                         subject.chapters.forEach { chapter ->
                             Text("• " + chapter.title, color = Color(0xFFF4F7FC), fontSize = 14.sp)
-                            chapter.lessons.forEach { Text("  ▶ " + it.title, color = Color(0xFF9BD9FF), fontSize = 12.sp) }
-                            chapter.resources.forEach { Text("  ▤ " + it.title, color = Color(0xFF83E0BB), fontSize = 12.sp) }
+                            chapter.lessons.forEach { lesson -> Text("  ▶ " + lesson.title + if (lesson.url.isBlank()) " • Link pending" else " • Play", color = Color(0xFF9BD9FF), fontSize = 12.sp, modifier = Modifier.clickable(enabled = lesson.url.startsWith("https://")) { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(lesson.url))) }) }
+                            chapter.resources.forEach { resource -> Text("  ▤ " + resource.title + if (resource.url.isBlank()) " • File pending" else " • Open " + resource.type.uppercase(), color = Color(0xFF83E0BB), fontSize = 12.sp, modifier = Modifier.clickable(enabled = resource.url.startsWith("https://")) { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(resource.url))) }) }
                             chapter.tests.forEach { Text("  ✦ " + it.title, color = Color(0xFFFFB4C0), fontSize = 12.sp) }
                         }
                     }

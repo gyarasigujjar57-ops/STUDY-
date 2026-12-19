@@ -620,7 +620,8 @@ fun StudentTimetableScreen(accessToken: String) {
                 Text(dayNames.getOrElse(day) { "Day $day" }.uppercase(), color = ExamGold,
                     fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
             }
-            items(sessions, key = { it.id }) { entry ->
+            items(sessions.size) { sessionIndex ->
+                val entry = sessions[sessionIndex]
                 Card(colors = CardDefaults.cardColors(containerColor = ExamPanel), shape = RoundedCornerShape(18.dp)) {
                     Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.width(82.dp)) {

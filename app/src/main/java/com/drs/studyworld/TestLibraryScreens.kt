@@ -483,3 +483,80 @@ private fun TestHistoryScreen(accessToken: String, onBack: () -> Unit) {
         if (error.isNotBlank()) Text(error, color = Color(0xFFFF9B9B), fontSize = 12.sp)
     }
 }
+
+
+private data class StudentAnnouncement(
+    val id: String, val title: String, val message: String, val createdAt: Long, val read: Boolean
+)
+
+@Composable
+fun AnnouncementsScreen(accessToken: String) {
+    var announcements by remember { mutableStateOf<List<StudentAnnouncement>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    suspend fun refresh() {
+        loading = true
+        try {
+            val json = apiJson("https://drs-study-world-api.gyarasigujjar57.workers.dev", "/v1/announcements", accessToken)
+            val array = json.optJSONArray("announcements")
+            announcements = buildList {
+                for (i in 0 until (array?.length() ?: 0)) {
+                    val item = array?.optJSONObject(i) ?: continue
+                    add(StudentAnnouncement(item.optString("id"), item.optString("title"), item.optString("message"),
+                        item.optLong("created_at"), item.optInt("is_read") == 1))
+                }
+            }
+            error = null
+        } catch (e: Exception) { error = e.message ?: "Announcements load nahi ho sake." }
+        loading = false
+    }
+    LaunchedEffect(accessToken) { refresh() }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().background(ExamBg),
+        contentPadding = PaddingValues(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("ANNOUNCEMENTS", color = ExamGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Text("Study World Updates", color = ExamText, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Admin ke important messages", color = ExamMuted, fontSize = 12.sp)
+                }
+                OutlinedButton(onClick = { scope.launch { refresh() } }) { Text("Refresh") }
+            }
+        }
+        if (loading) item { CircularProgressIndicator(color = ExamBlue) }
+        error?.let { message -> item { Text(message, color = Color(0xFFFF9B9B), fontSize = 12.sp) } }
+        if (!loading && announcements.isEmpty() && error == null) item {
+            Card(colors = CardDefaults.cardColors(containerColor = ExamPanel), shape = RoundedCornerShape(18.dp)) {
+                Text("Abhi koi announcement nahi hai.", color = ExamMuted, modifier = Modifier.padding(18.dp))
+            }
+        }
+        announcements.forEach { announcement ->
+            item(key = announcement.id) {
+                Card(colors = CardDefaults.cardColors(containerColor = ExamPanel), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(announcement.title, color = ExamText, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            if (!announcement.read) Text("NEW", color = ExamGold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                        Text(announcement.message, color = ExamMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                        if (!announcement.read) {
+                            OutlinedButton(onClick = {
+                                scope.launch {
+                                    try {
+                                        apiJson("https://drs-study-world-api.gyarasigujjar57.workers.dev",
+                                            "/v1/announcements/${announcement.id}/read", accessToken, "POST", JSONObject())
+                                        announcements = announcements.map { if (it.id == announcement.id) it.copy(read = true) else it }
+                                    } catch (e: Exception) { error = e.message ?: "Read status update nahi hua." }
+                                }
+                            }) { Text("Mark as read") }
+                        } else Text("Read", color = Color(0xFF72D6AD), fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+    }
+}

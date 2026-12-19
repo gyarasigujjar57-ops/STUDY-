@@ -243,7 +243,7 @@ async function handle(request, env) {
     return json({ id, testId }, 201);
   }
 
-  const bulkQuestionRoute = path.match(/^\\/v1\\/admin\\/learning\\/tests\\/([a-f0-9-]+)\\/questions\\/bulk$/i);
+  const bulkQuestionRoute = path.match(/^\/v1\/admin\/learning\/tests\/([a-f0-9-]+)\/questions\/bulk$/i);
   if (bulkQuestionRoute && method === "POST") {
     if (!adminOnly(session)) return json({ error: "FORBIDDEN" }, session ? 403 : 401);
     const testId = bulkQuestionRoute[1], data = await body(request);
